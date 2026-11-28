@@ -533,14 +533,14 @@ function ticketDownload(file){const url=window.URL.createObjectURL(file);const a
 function showTicketConfirmation(file){
  document.getElementById("ftTicketToast")?.remove();
  const box=document.createElement("div");box.id="ftTicketToast";box.setAttribute("role","status");box.style.cssText="position:fixed;bottom:24px;left:50%;transform:translateX(-50%);z-index:2147483647;background:#fff;color:#14532d;border:1px solid #86efac;border-radius:12px;padding:12px 16px;box-shadow:0 4px 18px #0003;width:max-content;max-width:90vw;font-size:14px";
- const msg=document.createElement("div");msg.textContent="Đã lưu lên hệ thống. Ảnh đã tải về máy chưa?";box.append(msg);
+ const msg=document.createElement("div");msg.textContent="Đã lưu ảnh lên hệ thống. Bạn có thể lưu thêm về máy.";box.append(msg);
  const yes=document.createElement("button");yes.textContent="Đã lưu về máy";yes.style.cssText="margin:8px 6px 0 0;background:#166534;color:white;border:0;border-radius:6px;padding:7px 10px";box.append(yes);
- const retry=document.createElement("button");retry.textContent="Tải lại ảnh";retry.style.cssText="margin-top:8px;padding:7px 10px";box.append(retry);
+ const retry=document.createElement("button");retry.textContent="Lưu ảnh về máy";retry.style.cssText="margin-top:8px;padding:7px 10px";box.append(retry);
  const close=document.createElement("button");close.textContent="Đóng";close.style.cssText="margin:8px 0 0 6px;padding:7px 10px";box.append(close);
  yes.onclick=()=>{box.replaceChildren(document.createTextNode("✓ Đã lưu ảnh lên hệ thống và về máy"));box.style.background="#166534";box.style.color="#fff";setTimeout(()=>box.remove(),3000)};
- retry.onclick=()=>ticketDownload(file);close.onclick=()=>box.remove();document.body.append(box);
+ retry.onclick=async()=>{try{if(navigator.canShare?.({files:[file]})){await navigator.share({files:[file]});}else{ticketDownload(file)}}catch(e){if(e.name!=="AbortError")msg.textContent="Không mở được chức năng lưu ảnh. Vui lòng thử lại.";}};close.onclick=()=>box.remove();document.body.append(box);
 }
-function evidenceChosen(input){if(!input.files[0]||evidenceBusy)return;$(input.id==="evidenceFile"?"evidenceLibrary":"evidenceFile").value="";if(input.id==="evidenceFile"){try{ticketDownload(input.files[0]);localTicketRequested=input.files[0]}catch(e){console.warn("Local ticket download",e)}}saveSelectedEvidence()}
+function evidenceChosen(input){if(!input.files[0]||evidenceBusy)return;$(input.id==="evidenceFile"?"evidenceLibrary":"evidenceFile").value="";saveSelectedEvidence()}
 $("evidenceFile").addEventListener("change",()=>evidenceChosen($("evidenceFile")));
 $("evidenceLibrary").addEventListener("change",()=>evidenceChosen($("evidenceLibrary")));
 $("evidenceUpload").addEventListener("click",saveSelectedEvidence);
