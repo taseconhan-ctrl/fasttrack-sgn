@@ -74,7 +74,7 @@ function readSession(){try{const v=JSON.parse(localStorage.getItem(tokenKey)||"n
 function menu(open){app.classList.toggle("ft-mobile-open",Boolean(open));$("ftMenuToggle").setAttribute("aria-expanded",String(Boolean(open)));}
 $("ftMenuToggle").addEventListener("click",()=>small.matches?menu(!app.classList.contains("ft-mobile-open")):app.classList.toggle("ft-collapsed"));
 $("overlay").addEventListener("click",()=>menu(false));
-$("ftOperationsToggle").addEventListener("click",()=>{const b=$("ftOperationsToggle"),g=$("ftOperationsChildren"),open=g.hidden;g.hidden=!open;b.setAttribute("aria-expanded",String(open));});
+if($("ftOperationsToggle")&&$("ftOperationsChildren"))$("ftOperationsToggle").addEventListener("click",()=>{const b=$("ftOperationsToggle"),g=$("ftOperationsChildren"),open=g.hidden;g.hidden=!open;b.setAttribute("aria-expanded",String(open));});
 $("logout").addEventListener("click",()=>{localStorage.removeItem(tokenKey);location.href="index.html";});
 let touch=null;
 document.addEventListener("touchstart",e=>{if(!small.matches||e.touches.length!==1){touch=null;return;}const t=e.touches[0],opened=app.classList.contains("ft-mobile-open");touch=(!opened&&t.clientX<=25)||(opened&&$("ftSidebar").contains(e.target))?{x:t.clientX,y:t.clientY,opened}:null;},{passive:true});
