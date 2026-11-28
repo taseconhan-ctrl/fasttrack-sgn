@@ -1072,7 +1072,7 @@ function bodyEnglish(b,staff,phone,hotline){
  if(direction(b)==="DEPARTURE"){
   let intro=`${g}\n\nMy name is ${staff}, and I will be assisting you with the Fast Track departure service for flight ${b.flight} at Tan Son Nhat International Airport on ${d}.\n\nMay I know what time you expect to arrive at the airport?`;
   if(isPriority(b)) return intro+ref+"\n\n"+sig;
-  if(!isPartner(b)&&!isFull(b)&&!isDomestic(b)) intro+=" Please complete your airline check-in and baggage drop first. Once you have finished, please come to the H-10 meeting point and message me so I can assist you.";
+  if(!isPartner(b)&&!isFull(b)&&!isDomestic(b)) intro+=" Please complete your airline check-in and baggage drop first. Once you have finished, please come to the H-10 meeting point (at the end of counter H) and message me so I can assist you.";
   return intro+ref+"\n\n"+sig;
  }
  return `${g}\n\nMy name is ${staff}, and I will be assisting you with the Fast Track service for flight ${b.flight} at Tan Son Nhat International Airport on ${d}.${ref}\n\nPlease let me know if you need any assistance.\n\n${sig}`;
