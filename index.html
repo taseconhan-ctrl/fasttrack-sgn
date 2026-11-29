@@ -594,6 +594,7 @@ html body #ftApp.ft-collapsed #ftSidebar .ft-brand-mark{width:40px!important;hei
     <label for="staffPinConfirm">Nhập lại PIN</label>
     <input id="staffPinConfirm" type="password" inputmode="numeric" autocomplete="new-password" pattern="[0-9]{4}" maxlength="4" placeholder="Xác nhận PIN 4 số">
    </div>
+   <label id="staffRememberWrap" style="display:flex;align-items:center;gap:10px;margin:14px 0;color:#243b64;font-size:15px"><input id="staffRememberAccount" type="checkbox" style="width:19px;height:19px;min-height:0;margin:0;flex:none;accent-color:#34518f"> Lưu tài khoản</label>
    <button id="staffPinSubmit" type="submit">Đăng nhập</button>
   </form>
  </div>
@@ -730,13 +731,17 @@ function snapshot(){
 function setMode(mode){
  authMode=mode;const registering=mode==="register";
  confirmWrap.hidden=!registering;confirmInput.required=registering;
+ $("staffRememberWrap").style.display=registering?"none":"flex";
  submit.textContent=registering?"Tạo tài khoản":"Đăng nhập";
  $("staffPinLoginMode").className=registering?"ghost":"secondary";
  $("staffPinRegisterMode").className=registering?"secondary":"ghost";
  pinInput.autocomplete=registering?"new-password":"current-password";
  say(registering?"Tạo tên đăng nhập riêng và PIN 4 số. Tên đã có người dùng sẽ không đăng ký lại.":"Nhập tên đăng nhập và PIN để mở dữ liệu cá nhân.");
 }
-$("staffPinLoginMode").addEventListener("click",()=>setMode("login"));
+const rememberKey="ft_remember_username_v1";
+ try{const remembered=localStorage.getItem(rememberKey);if(remembered){usernameInput.value=remembered;$("staffRememberAccount").checked=true;}}catch{}
+ $("staffRememberAccount").addEventListener("change",()=>{if(!$("staffRememberAccount").checked)try{localStorage.removeItem(rememberKey);}catch{}});
+ $("staffPinLoginMode").addEventListener("click",()=>setMode("login"));
 $("staffPinRegisterMode").addEventListener("click",()=>setMode("register"));
 [pinInput,confirmInput].forEach(input=>input.addEventListener("input",()=>input.value=input.value.replace(/\D/g,"").slice(0,4)));
 form.addEventListener("submit",async event=>{
@@ -751,6 +756,7 @@ form.addEventListener("submit",async event=>{
    ?await api("register",{username,pin,initialState:snapshot()})
    :await api("login",{username,pin});
   saveToken(result);
+  if(authMode==="login")try{if($("staffRememberAccount").checked)localStorage.setItem(rememberKey,username);else localStorage.removeItem(rememberKey);}catch{}
   say("Đăng nhập thành công. Đang mở không gian làm việc…",true);
   const requestedNext=new URLSearchParams(location.search).get("next");const allowedNext=new Set(["don-khach.html","ung-don-khach.html","soan-booking.html","xep-lich.html"]);location.href=allowedNext.has(requestedNext)?requestedNext:"soan-booking.html";
  }catch(error){say(error.message||"Không thể đăng nhập. Vui lòng thử lại.");}
