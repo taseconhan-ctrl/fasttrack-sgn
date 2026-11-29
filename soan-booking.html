@@ -1494,6 +1494,7 @@ async function restoreCloudState(username,state){
  showAuthenticated(username);
  applyState(state||{});
  cloudReady=true;
+ if(!archiveView) scheduleCloudSync();
 }
 async function writeCloudState(){
  if(!cloudReady||!activeUser)return;
@@ -1503,8 +1504,8 @@ async function writeCloudState(){
   do{
    syncAgain=false;
    const tokenData=getStoredToken();if(!tokenData?.token)throw new Error("Phiên đăng nhập không còn hợp lệ.");
-   const local=localSnapshot();
    const latest=await api("load",{},tokenData.token);
+   const local=localSnapshot();
    const remote=latest.state||{};
    const localSession=local.bookingSession,remoteSession=remote.bookingSession;
    let session=localSession||remoteSession||null;
@@ -1515,6 +1516,7 @@ async function writeCloudState(){
    savedReviewItems=state.reviewItems;
    localStorage.setItem(SAVED_REVIEW_KEY,JSON.stringify(savedReviewItems));
    await api("save",{state},tokenData.token);
+   renderSavedReviewArchive();
   }while(syncAgain);
  }catch(error){
   console.error("Cloud sync failed:",error);
