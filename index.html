@@ -587,14 +587,14 @@ html body #ftApp.ft-collapsed #ftSidebar .ft-brand-mark{width:40px!important;hei
   </div>
   <form id="staffPinAuthForm">
    <label for="staffPinUsername">Tên đăng nhập</label>
-   <input id="staffPinUsername" type="text" autocomplete="username" minlength="3" maxlength="24" placeholder="Ví dụ: nhan, an, quang" required>
+   <input id="staffPinUsername" name="username" type="text" autocomplete="username" minlength="3" maxlength="24" placeholder="Ví dụ: nhan, an, quang" required>
    <label for="staffPinValue">PIN 4 chữ số</label>
-   <input id="staffPinValue" type="password" inputmode="numeric" autocomplete="current-password" pattern="[0-9]{4}" maxlength="4" placeholder="Nhập PIN 4 số" required>
+   <input id="staffPinValue" name="password" type="password" inputmode="numeric" autocomplete="current-password" pattern="[0-9]{4}" maxlength="4" placeholder="Nhập PIN 4 số" required>
    <div id="staffPinConfirmWrap" hidden>
     <label for="staffPinConfirm">Nhập lại PIN</label>
     <input id="staffPinConfirm" type="password" inputmode="numeric" autocomplete="new-password" pattern="[0-9]{4}" maxlength="4" placeholder="Xác nhận PIN 4 số">
    </div>
-   <label id="staffRememberWrap" style="display:flex;align-items:center;gap:10px;margin:14px 0;color:#243b64;font-size:15px"><input id="staffRememberAccount" type="checkbox" style="width:19px;height:19px;min-height:0;margin:0;flex:none;accent-color:#34518f"> Lưu tài khoản</label>
+   <label id="staffRememberWrap" style="display:flex;align-items:center;gap:10px;margin:14px 0;color:#243b64;font-size:15px"><input id="staffRememberAccount" type="checkbox" style="width:19px;height:19px;min-height:0;margin:0;flex:none;accent-color:#34518f"> Lưu tài khoản và PIN</label>
    <button id="staffPinSubmit" type="submit">Đăng nhập</button>
   </form>
  </div>
@@ -756,6 +756,7 @@ form.addEventListener("submit",async event=>{
    ?await api("register",{username,pin,initialState:snapshot()})
    :await api("login",{username,pin});
   saveToken(result);
+  if(authMode==="login"&&$("staffRememberAccount").checked&&window.PasswordCredential&&navigator.credentials){try{await navigator.credentials.store(new PasswordCredential({id:username,password:pin}));}catch{}}
   if(authMode==="login")try{if($("staffRememberAccount").checked)localStorage.setItem(rememberKey,username);else localStorage.removeItem(rememberKey);}catch{}
   say("Đăng nhập thành công. Đang mở không gian làm việc…",true);
   const requestedNext=new URLSearchParams(location.search).get("next");const allowedNext=new Set(["don-khach.html","ung-don-khach.html","soan-booking.html","xep-lich.html"]);location.href=allowedNext.has(requestedNext)?requestedNext:"soan-booking.html";
