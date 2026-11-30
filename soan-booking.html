@@ -1262,7 +1262,7 @@ function renderSavedReviewArchive(){
    return '<tr'+(savedPremiumColor(x)?' class="saved-premium-row" style="--premium-bg:'+savedPremiumColor(x)+'"':'')+'><td>'+(i+1)+'</td>'+ordered(x).map((v,j)=>'<td>'+esc(v||'')+'</td>'+(j===3?timeCell:'')).join('')+savedContactCell(x)+'<td>'+copyButton(line,"Copy dòng")+' <button type="button" class="mini ghost delete-saved-review" data-saved-key="'+esc(x.key||savedReviewKey(x))+'">Xóa</button></td><td>'+esc(x.date)+'</td></tr>';
   });
   const all=list.map(x=>(()=>{const v=ordered(x);if(isDeparture)v.splice(4,0,x.estimatedArrival||"");return v;})().join(" | ")).join("\\n");
-  const timeHead=isDeparture?"<th>GIỜ DỰ KIẾN ĐẾN SÂN BAY/ETA</th>":"";
+  const timeHead=isDeparture?"<th>ETA</th>":"";
   const colspan=isDeparture?12:11;
   return '<section class="review"><div class="topline"><h3>'+title+'</h3>'+copyButton(all,"Copy tất cả","secondary")+'</div><div class="tablewrap"><table><thead><tr><th>#</th><th>Mã order</th><th>Agency</th><th>Tên khách</th><th>Flight</th>'+timeHead+'<th>Loại dịch vụ</th><th>Time</th><th>Số điện thoại</th><th>Liên hệ</th><th>Thao tác</th><th>Ngày bay</th></tr></thead><tbody>'+(rows.join("")||'<tr><td colspan="'+colspan+'" class="muted">Không có booking.</td></tr>')+'</tbody></table></div></section>';
  }
