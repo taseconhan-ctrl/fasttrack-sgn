@@ -1046,9 +1046,10 @@ function serviceCode(b){
  if(direction(b)==="DEPARTURE"&&!isDomestic(b)) return "Kci";
  return "";
 }
-function dateLong(b){const m=b.date.match(/^(\d{2})\/(\d{2})\/(\d{4})$/);return m?`${m[1]}/${m[2]}/${m[3]}`:b.date}
+function dateLong(b){const m=b.date.match(/^(\d{2})\/(\d{2})\/(\d{4})$/);const month=m&&["January","February","March","April","May","June","July","August","September","October","November","December"][Number(m[2])-1];return month?`${Number(m[1])} ${month} ${m[3]}`:b.date}
 function greeting(b){
  if(b.pax>=5) return "Dear Valued Guests,";
+ if(!refundEligible(b)) return b.names.length?"Dear "+b.names.join(b.names.length===2?" and ":", ")+",":"Dear Guest,";
  return b.names.length?"Dear Mr./Ms. "+b.names.join(b.names.length===2?" and ":", ")+",":"Dear Mr./Ms.,";
 }
 function signature(staff,phone,hotline){return `Best regards,\n${staff}\nPhone/WhatsApp\nMe: ${phone}\nHotline: ${hotline}`}
@@ -1060,9 +1061,9 @@ function refundEligible(b){return direction(b)==="DEPARTURE"&&isDomestic(b)&&!is
 function bodyEnglish(b,staff,phone,hotline){
  const g=greeting(b), sig=signature(staff,phone,hotline);
  const ref=b.order?`\n\nBooking Reference: ${b.order}`:"";
- const d=dateLong(b);
+ const d=refundEligible(b)?b.date:dateLong(b);
  if(direction(b)==="ARRIVAL"){
-  let intro=`${g}\n\nMy name is ${staff}, and I will be assisting you with the Fast Track arrival service for flight ${b.flight} at Tan Son Nhat International Airport on ${d}.\n\nI will be waiting for you before the immigration area, holding a welcome sign.\n\nFor your reference, please see the welcome sign I will be holding at the airport via the Google Drive link below.\n\nWelcome sign: ${WELCOME}`;
+  let intro=`${g}\n\nMy name is ${staff}, and I will be assisting you with the Fast Track arrival service for flight ${b.flight} at Tan Son Nhat International Airport on ${d}.\n\nBefore passport control, please look for the welcome sign shown here: ${WELCOME}`;
   const special=/vip|full|business class|thương gia/i.test(b.service);
   const pax=Number(b.pax)||b.names.length;
   if(!isPartner(b)&&pax>0&&pax<5&&!special) intro+=`\n\nAfter landing, please send me a message so I can assist you. If you cannot find me, please go to the clock area in the center of the immigration hall.`;
@@ -1071,8 +1072,10 @@ function bodyEnglish(b,staff,phone,hotline){
 
  if(direction(b)==="DEPARTURE"){
   let intro=`${g}\n\nMy name is ${staff}, and I will be assisting you with the Fast Track departure service for flight ${b.flight} at Tan Son Nhat International Airport on ${d}.\n\nMay I know what time you expect to arrive at the airport?`;
-  if(isPriority(b)) return intro+ref+"\n\n"+sig;
-  if(!isPartner(b)&&!isFull(b)&&!isDomestic(b)) intro+=" Please complete your airline check-in and baggage drop first. Once you have finished, please meet me in front of H-10 (at the end of counter H) and message me so I can assist you.";
+  if(!refundEligible(b)) {
+   if(isPriority(b)||isPartner(b)||isFull(b)) intro+="\n\nOnce I know your arrival time, I’ll confirm where to meet you.";
+   else intro+="\n\nPlease check in with your airline first and drop off any bags you’d like to check. Then go to the meeting point in front of H-10, at the end of check-in row H. Once you’re there, please send me a message so I can meet you.";
+  }
   return intro+ref+"\n\n"+sig;
  }
  return `${g}\n\nMy name is ${staff}, and I will be assisting you with the Fast Track service for flight ${b.flight} at Tan Son Nhat International Airport on ${d}.${ref}\n\nPlease let me know if you need any assistance.\n\n${sig}`;
@@ -1080,9 +1083,9 @@ function bodyEnglish(b,staff,phone,hotline){
 function bodyVietnamese(b,staffVN){
  if(!isPartner(b)) return "";
  const intro=`em chào anh/chị,\n\nem là ${staffVN}, nhân viên sẽ hỗ trợ mình làm thủ tục cho chuyến bay ${b.flight}, ngày ${b.date} lúc ${b.time}.`;
- if(direction(b)==="ARRIVAL") return `${intro}\n\nkhi anh/chị đáp em sẽ cầm biển đón như bên dưới để đón anh/chị, lúc đáp nhờ anh/chị tìm giúp em để em có thể hỗ trợ anh/chị ạ.\n\nem cảm ơn anh/chị ạ.`;
- if(direction(b)==="DEPARTURE"&&isDomestic(b)) return `${intro}\n\nanh/chị cho em hỏi mấy giờ mình đến sân bay và mình có hành lý ký gửi không ạ?\n\nem cảm ơn anh/chị.`;
- return `${intro}\n\nanh/chị cho em hỏi mấy giờ mình đến sân bay ạ?\n\nem cảm ơn anh/chị.`;
+ if(direction(b)==="ARRIVAL") return `${intro}\n\nEm sẽ đợi anh/chị trước khu vực nhập cảnh, cầm biển đón như trong hình này ạ:\n${WELCOME}\n\nem cảm ơn anh/chị ạ.`;
+ if(direction(b)==="DEPARTURE"&&isDomestic(b)) return `${intro}\n\nanh/chị cho em hỏi mấy giờ mình đến sân bay và mình có hành lý ký gửi không ạ?\n\nKhi anh/chị báo giờ dự kiến đến sân bay, em sẽ nhắn lại điểm hẹn cụ thể ạ.\n\nEm cảm ơn anh/chị.`;
+ return `${intro}\n\nanh/chị cho em hỏi mấy giờ mình đến sân bay ạ?\n\nKhi anh/chị báo giờ dự kiến đến sân bay, em sẽ nhắn lại điểm hẹn cụ thể ạ.\n\nEm cảm ơn anh/chị.`;
 }
 function subject(b){
  const agency=normalizeAgency(b.agency);
@@ -1094,6 +1097,12 @@ function subject(b){
  return [head,b.date?b.date.slice(0,5):"",agencyPart,b.order,name,(isPriority(b)?"":code),b.flight,b.time].filter(Boolean).join(" – ")||"Fast Track Service";
 }
 function phoneDisplay(raw,international){return international?("+"+international):clean(raw)||"Không có số điện thoại"}
+function gmailBookingSubject(b,fallback){
+ if(!b.order)return fallback;
+ const labels={ARRIVAL:"Arrival",DEPARTURE:"Departure"};
+ const label=refundEligible(b)?"Airport Pick-up":labels[direction(b)];
+ return label?"Fast Track "+label+" Service – Tan Son Nhat Airport - "+b.order:fallback;
+}
 function gmailLink(email,sub,body){
  const u=new URL("https://mail.google.com/mail/");
  u.searchParams.set("view","cm");u.searchParams.set("fs","1");u.searchParams.set("to",email);u.searchParams.set("su",sub);u.searchParams.set("body",body);
@@ -1117,7 +1126,7 @@ function buildOne(b,staff,phone,hotline,staffVN){
  const intl=internationalPhone(b.phone,b.country),vn=localVNPhone(b.phone);
  const wa=intl&&en?"https://wa.me/"+intl+"?text="+encodeURIComponent(en):"";
  const validEmail=/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(b.email||"");
- const gmailSubject=b.order?"Fast Track Airport Pick-up Service – Tan Son Nhat Airport - "+b.order:sub;
+ const gmailSubject=gmailBookingSubject(b,sub);
  const gm=validEmail&&b.order&&b.flight&&b.date&&en?gmailLink(b.email,gmailSubject,en):"";
  const zalo=isPartner(b)&&vn?"https://zalo.me/"+vn:"";
  const calendar=calendarLink(b);
@@ -1176,7 +1185,7 @@ function updateBookingContact(index){
  const edited=$("editBody-"+index)?.value||b.en;const manual=edited!==b.en;const flight=($("editFlight-"+index)?.value??b.flight??"").trim().toUpperCase().replace(/\s/g,""),date=($("editDate-"+index)?.value??b.date??"").trim(),time=($("editTime-"+index)?.value??b.time??"").trim(),names=($("editNames-"+index)?.value??b.names.join(", ")).split(",").map(x=>x.trim()).filter(Boolean),order=($("editOrder-"+index)?.value??b.order??"").trim();if(date&&!/^\d{2}\/\d{2}\/\d{4}$/.test(date)||time&&!/^([01]\d|2[0-3]):[0-5]\d$/.test(time)){toast("Kiểm tra định dạng ngày và giờ.",false);return;}const oldFlight=b.flight,oldDate=b.date;const profile=b.bodyProfile||[$("staff").value,$("phone").value,$("hotline").value,$("staffProfile").value];const updated=buildOne({...b,flight,date,time,names,order,phone,email},...profile);if(manual){updated.en=edited.replaceAll("[FLIGHT NUMBER]",flight||"[FLIGHT NUMBER]").replaceAll("[FLIGHT DATE]",date||"[FLIGHT DATE]");}Object.assign(b,updated);
  b.phone=phone;b.email=email;b.intl=internationalPhone(phone,b.country);b.vn=localVNPhone(phone);b.reviewPhone=b.intl?("+"+b.intl):(phone||"Không có số điện thoại");
  b.wa=b.intl&&b.en?"https://wa.me/"+b.intl+"?text="+encodeURIComponent(b.en):"";
- const gmailSubject=b.order?"Fast Track Airport Pick-up Service – Tan Son Nhat Airport - "+b.order:b.sub;
+ const gmailSubject=gmailBookingSubject(b,b.sub);
  b.gm=email&&b.order&&b.flight&&b.date&&b.en?gmailLink(email,gmailSubject,b.en):"";
  b.zalo=isPartner(b)&&b.vn?"https://zalo.me/"+b.vn:"";
  b.calendar=calendarLink(b);
