@@ -975,7 +975,7 @@ function parseChunk(ls){
      if(!x)continue;
      if(/^(Ảnh thực hiện|Cần ít nhất|Tài liệu đính kèm|Chi phí phát sinh|Số tiền|Ngày tạo|No rows|Ghi chú nhân viên)$/i.test(x))break;
      if(/^(Không|Có|Yes|No|blank|n\/a|null|-)$/i.test(x))continue;
-     if(/^(Country|Reservation code|Seat type)\s*:/i.test(x))continue;
+     if(/^(Country|Reservation code|Seat type|Access\s+Code)\s*:/i.test(x))continue;
      if(/^[A-Z0-9-]{6,}$/i.test(x))continue;
      if(/^(\d{1,2})$/.test(x))continue;
      if(/^(Thông tin chuyến bay|Khách hàng)$/i.test(x))continue;
@@ -1049,7 +1049,7 @@ function serviceCode(b){
 function dateLong(b){const m=b.date.match(/^(\d{2})\/(\d{2})\/(\d{4})$/);return m?`${m[1]}/${m[2]}/${m[3]}`:b.date}
 function greeting(b){
  if(b.pax>=5) return "Dear Valued Guests,";
- return b.names.length?"Dear Mr./Ms. "+b.names.join(", ")+",":"Dear Mr./Ms.,";
+ return b.names.length?"Dear Mr./Ms. "+b.names.join(b.names.length===2?" and ":", ")+",":"Dear Mr./Ms.,";
 }
 function signature(staff,phone,hotline){return `Best regards,\n${staff}\nPhone/WhatsApp\nMe: ${phone}\nHotline: ${hotline}`}
 function refundBody(b,staff,phone,hotline){
