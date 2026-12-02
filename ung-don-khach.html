@@ -414,7 +414,10 @@ html body #ftApp.ft-collapsed #ftSidebar .ft-brand-mark{width:40px!important;hei
 <header class="ft-topbar"><button class="ft-menu-toggle" id="ftMenuToggle" type="button" aria-label="Mở hoặc thu gọn menu" aria-controls="ftSidebar" aria-expanded="true"><span></span><span></span><span></span></button><div class="ft-top-context"><small>FAST TRACK SGN / OPERATIONS</small><b>Danh sách đón khách</b></div><div class="ft-top-spacer"></div><span class="who" id="who"></span><button class="secondary" id="logout">Đăng xuất</button></header>
 <div class="ft-content">
 <section id="loginRequired" class="panel" hidden><h2>Đăng nhập nhân viên</h2><p class="sub">Dùng tên đăng nhập và PIN được Quản lý/Quản trị viên cấp.</p><form id="loginForm"><div class="dialog-grid"><div class="field"><label>Tên đăng nhập</label><input id="loginUsername" autocomplete="username" required></div><div class="field"><label>PIN 4 chữ số</label><input id="loginPin" type="password" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" autocomplete="current-password" required></div></div><div class="actions"><button id="loginBtn" type="submit">Đăng nhập</button></div><div id="loginMessage" role="status"></div></form></section>
-<section id="appLoading" class="panel" role="status" hidden style="color:#21283c;background:#f7f8f4;padding:18px">Đang mở ứng dụng đón khách…</section><div id="app" hidden>
+<section id="appLoading" class="panel" hidden style="color:#21283c;background:#f7f8f4;padding:18px">
+  <div id="appLoadingMessage" role="status">Đang mở ứng dụng đón khách…</div>
+  <button id="appRetry" type="button" hidden>Thử lại</button>
+</section><div id="app" hidden>
 
 <nav class="pickup-main-tabs" role="tablist"><button type="button" role="tab" id="pickupListTab" aria-selected="true">DANH SÁCH</button><button type="button" role="tab" id="pickupSetupTab" aria-selected="false">BỘ LỌC</button><a class="pickup-old-tab" href="don-khach.html">ĐÓN KHÁCH</a><button type="button" id="refresh" aria-label="Cập nhật danh sách" title="Cập nhật danh sách">↻</button></nav><div id="pickupSetupPane" hidden><section class="panel"><details class="pickup-panel-toggle" open><summary>Bộ lọc</summary><div class="pickup-panel-content">
 <div class="toolbar pickup-toolbar">
@@ -455,7 +458,30 @@ function getSession(){try{return JSON.parse(localStorage.getItem(TOKEN_KEY)||"nu
 function say(s){$("message").textContent=s||""}
 async function login(username,pin){const r=await fetch(AUTH_API,{method:"POST",headers:{"Content-Type":"application/json","apikey":KEY},body:JSON.stringify({action:"login",username,pin})});let d={};try{d=await r.json()}catch{}if(!r.ok)throw new Error(d.error||"Đăng nhập không thành công");localStorage.setItem(TOKEN_KEY,JSON.stringify({token:d.token,expiresAt:d.expiresAt,username:d.username}));return d}
 async function adminCall(action,payload={}){const r=await fetch(ADMIN_API,{method:"POST",headers:{"Content-Type":"application/json","apikey":KEY,"Authorization":"Bearer "+token},body:JSON.stringify({action,...payload})});let d={};try{d=await r.json()}catch{}if(!r.ok)throw new Error(d.error||"Không thể quản lý tài khoản");return d}
-async function call(action,payload={}){const r=await fetch(API,{method:"POST",headers:{"Content-Type":"application/json","apikey":KEY,"Authorization":"Bearer "+token},body:JSON.stringify({action,...payload})});let d={};try{d=await r.json()}catch{}if(!r.ok)throw new Error(d.error||"Không thể xử lý yêu cầu");return d}
+async function call(action, payload = {}) {
+  const readOnly = action === "me" || action === "list";
+  const controller = readOnly ? new AbortController() : null;
+  const timeout = controller ? setTimeout(() => controller.abort(), 10000) : null;
+  try {
+    const response = await fetch(API, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", apikey: KEY, Authorization: "Bearer " + token },
+      body: JSON.stringify({ action, ...payload }),
+      signal: controller?.signal
+    });
+    const data = await response.json().catch(error => {
+      if (controller?.signal.aborted || response.ok) throw error;
+      return {};
+    });
+    if (!response.ok) throw new Error(data?.error || "Không thể xử lý yêu cầu");
+    return data;
+  } catch (error) {
+    if (controller?.signal.aborted) throw new Error("Máy chủ phản hồi quá lâu. Vui lòng thử lại.");
+    throw error;
+  } finally {
+    if (timeout !== null) clearTimeout(timeout);
+  }
+}
 function dateToday(){const d=new Date();return [d.getFullYear(),String(d.getMonth()+1).padStart(2,"0"),String(d.getDate()).padStart(2,"0")].join("-")}
 function esc(v){return String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
 function timeText(v){if(typeof v==="number"&&v>=0&&v<1){const m=Math.round(v*1440);return String(Math.floor(m/60)).padStart(2,"0")+":"+String(m%60).padStart(2,"0")}return String(v??"").trim()}
@@ -561,7 +587,62 @@ $("staffAdminContent").addEventListener("click",async e=>{const b=e.target.close
 
 $("logout").addEventListener("click",async()=>{try{await fetch(URL+"/functions/v1/staff-pin-auth",{method:"POST",headers:{"Content-Type":"application/json","apikey":KEY,"Authorization":"Bearer "+token},body:JSON.stringify({action:"logout"})})}catch{}if(refreshTimer)clearInterval(refreshTimer);refreshTimer=null;profile=null;localStorage.removeItem(TOKEN_KEY);location.replace("index.html?loggedout=1&v=login-20261128b")});
 async function validateSharedSession(sessionToken){const r=await fetch(AUTH_API,{method:"POST",headers:{"Content-Type":"application/json","apikey":KEY,"Authorization":"Bearer "+sessionToken},body:JSON.stringify({action:"load"})});let d={};try{d=await r.json()}catch{}if(!r.ok)throw new Error(d.error||"Phiên đăng nhập không còn hợp lệ");return d}
-async function startApp(){const s=getSession();if(!s?.token||!s.expiresAt||new Date(s.expiresAt).getTime()<=Date.now()){localStorage.removeItem(TOKEN_KEY);$("loginRequired").hidden=false;return}token=s.token;$("appLoading").hidden=false;try{const d=await call("me");profile=d.profile;$("who").textContent=profile.full_name+" · "+({admin:"Quản trị viên",manager:"Quản lý",staff:"Nhân viên"}[profile.role]||profile.role);$("appLoading").hidden=true;$("app").hidden=false;$("loginRequired").hidden=true;$("dateFilter").value=dateToday();await load();if(!refreshTimer)refreshTimer=setInterval(()=>{if(profile&&document.visibilityState==="visible"&&!sheetDragging&&Date.now()-sheetLastScroll>2000)load(true).catch(err=>{if(String(err.message).includes("Phiên đăng nhập hết hạn")){localStorage.removeItem(TOKEN_KEY);location.reload()}})},12000)}catch(e){$("appLoading").hidden=true;token=null;const expired=/phiên|hết hạn|không còn hợp lệ|unauthoriz|invalid token/i.test(String(e.message));if(expired)localStorage.removeItem(TOKEN_KEY);$("loginRequired").hidden=false;$("loginMessage").textContent=expired?e.message:"Không thể kết nối để xác minh phiên đăng nhập. Hãy tải lại trang; nếu phiên vẫn còn hiệu lực, ứng dụng sẽ tự mở mà không cần đăng nhập lại."}}
+function isExpiredPickupSession(error) {
+  return /phiên.*(?:hết hạn|không (?:còn )?hợp lệ)|unauthoriz|invalid token/i.test(error.message);
+}
+
+async function startApp() {
+  const session = getSession();
+  const loading = $("appLoading");
+  const message = $("appLoadingMessage");
+  const retry = $("appRetry");
+  if (!session?.token || !session.expiresAt || new Date(session.expiresAt).getTime() <= Date.now()) {
+    localStorage.removeItem(TOKEN_KEY);
+    loading.hidden = true;
+    $("loginRequired").hidden = false;
+    return;
+  }
+
+  token = session.token;
+  message.textContent = "Đang mở ứng dụng đón khách…";
+  loading.hidden = false;
+  retry.hidden = true;
+  $("loginRequired").hidden = true;
+  try {
+    const data = await call("me");
+    profile = data.profile;
+    $("who").textContent = profile.full_name + " · " +
+      ({ admin: "Quản trị viên", manager: "Quản lý", staff: "Nhân viên" }[profile.role] || profile.role);
+    $("app").hidden = false;
+    loading.hidden = true;
+    $("dateFilter").value = dateToday();
+    await load();
+    if (!refreshTimer) refreshTimer = setInterval(() => {
+      if (!profile || document.visibilityState !== "visible" || sheetDragging || Date.now() - sheetLastScroll <= 2000) return;
+      load(true).catch(error => {
+        if (isExpiredPickupSession(error)) {
+          localStorage.removeItem(TOKEN_KEY);
+          location.reload();
+        }
+      });
+    }, 12000);
+  } catch (error) {
+    token = null;
+    profile = null;
+    $("app").hidden = true;
+    if (isExpiredPickupSession(error)) {
+      localStorage.removeItem(TOKEN_KEY);
+      loading.hidden = true;
+      $("loginRequired").hidden = false;
+      $("loginMessage").textContent = error.message;
+    } else {
+      message.textContent = "Chưa tải được danh sách đón khách. Kiểm tra kết nối rồi bấm Thử lại.";
+      retry.hidden = false;
+      loading.hidden = false;
+    }
+  }
+}
+$("appRetry").addEventListener("click", startApp);
 $("loginForm").addEventListener("submit",async e=>{e.preventDefault();const b=$("loginBtn");b.disabled=true;$("loginMessage").textContent="Đang đăng nhập…";try{await login($("loginUsername").value.trim().toLowerCase(),$("loginPin").value);await startApp()}catch(err){$("loginMessage").textContent=err.message}finally{b.disabled=false}});
 startApp();
 if("serviceWorker" in navigator)window.addEventListener("load",()=>navigator.serviceWorker.register("sw.js").catch(()=>{}));
