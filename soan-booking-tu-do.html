@@ -1137,18 +1137,110 @@ function buildOne(b,staff,phone,hotline,staffVN){
 }
 function linkHtml(url,label){return url?`<a class="linkbtn" href="${esc(url)}" target="_blank" rel="noopener">${label}</a>`:""}
 function block(title,content){return `<h3>${title}</h3><pre class="body-content"${title==="BODY TIẾNG ANH"?' data-body-lang="en"':""}>${esc(content)}</pre>`}
+
+const bookingIcons={
+ edit:'<path d="m14 5 5 5M4 20l4.5-1L20 7.5a2 2 0 0 0-3-3L5 16.5 4 20Z"/>',
+ copy:'<rect x="4" y="8" width="12" height="12" rx="2"/><path d="M8 8V6a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-2"/>',
+ send:'<path d="m21 3-6 18-4-8-8-4 18-6ZM11 13 21 3"/>'
+};
+function bookingIcon(name){
+ return '<svg aria-hidden="true" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">'+bookingIcons[name]+'</svg>';
+}
+function messagePreview(content){
+ return String(content??"").split(/(https?:\/\/[^\s<>"']+)/g).map((text,i)=>i%2
+  ? '<a href="'+esc(text)+'" target="_blank" rel="noopener noreferrer">'+esc(text)+'</a>'
+  : esc(text)).join("");
+}
+function messageCard(field,title,content,url="",channel=""){
+ const editLabel="Sửa "+title;
+ const copyLabel="Sao chép "+title;
+ return `<section class="ft-message">
+   <h3>${title}</h3>
+   <div class="ft-message-box" data-message-field="${field}">
+     <div class="ft-message-bar">
+       <span>${field==="sub"?"Tiêu đề":"Tin nhắn"}</span>
+       <div class="ft-message-tools">
+         <button type="button" class="ft-message-icon" data-edit-message aria-expanded="false" aria-label="${editLabel}" title="${editLabel}">${bookingIcon("edit")}</button>
+         ${copyButton(content,'<span class="ft-message-sr">'+copyLabel+'</span>'+bookingIcon("copy"),"ft-message-icon")}
+         ${url?`<a href="${esc(url)}" target="_blank" rel="noopener" class="ft-message-icon" aria-label="Mở ${channel}" title="Mở ${channel}">${bookingIcon("send")}</a>`:""}
+       </div>
+     </div>
+     <div class="ft-message-preview">${messagePreview(content)}</div>
+     <form class="ft-message-edit" hidden>
+       <textarea aria-label="${title}" rows="${field==="sub"?3:10}" required></textarea>
+       <div class="ft-message-tools">
+         <button type="button" data-cancel-message>Hủy</button>
+         <button type="submit">Lưu</button>
+       </div>
+     </form>
+   </div>
+ </section>`;
+}
+function applyMessageEdits(b,edits){
+ if(!edits||!Object.keys(edits).length)return;
+ b.messageEdits=edits;
+ Object.assign(b,edits);
+ b.reviewSubject=b.order?b.sub.replace(b.order,"").replace(/\s+–\s+–\s+/g," – ").replace(/^ – | – $/g,"").replace(/🛫 – /,"🛫 "):b.sub;
+ b.wa=b.intl&&b.en?"https://wa.me/"+b.intl+"?text="+encodeURIComponent(b.en):"";
+ b.gm=/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(b.email||"")&&b.order&&b.flight&&b.date&&b.en
+   ?gmailLink(b.email,edits.sub||gmailBookingSubject(b,b.sub),b.en):"";
+}
+function openMessageEditor(box,open){
+ const form=box.querySelector("form");
+ const preview=box.querySelector(".ft-message-preview");
+ const button=box.querySelector("[data-edit-message]");
+ form.hidden=!open;
+ preview.hidden=open;
+ button.setAttribute("aria-expanded",String(open));
+ if(open){
+  const input=form.querySelector("textarea");
+  input.value=preview.textContent;
+  input.focus();
+ }else button.focus();
+}
+document.addEventListener("submit",e=>{
+ const form=e.target.closest(".ft-message-edit");
+ if(!form)return;
+ e.preventDefault();
+ const card=form.closest(".ft-booking-result");
+ const index=Number(card.dataset.bookingIndex);
+ const b=allBookingsCache[index];
+ if(!b)return;
+ const value=form.querySelector("textarea").value.trim();
+ if(!value){form.querySelector("textarea").focus();return;}
+ const field=form.closest("[data-message-field]").dataset.messageField;
+ if(value===b[field]){openMessageEditor(form.parentElement,false);return;}
+ applyMessageEdits(b,{...b.messageEdits,[field]:value});
+ const holder=document.createElement("template");
+ holder.innerHTML=cardHtml(b,Number(card.dataset.bookingNumber),index);
+ const updated=holder.content.firstElementChild;
+ card.replaceWith(updated);
+ saveReviewItems([b]);
+ if(!historyView)renderReviewTables();
+ const current=historyView?document.querySelector(`.ft-booking-result[data-booking-index="${index}"]`):updated;
+ current?.querySelector(`[data-message-field="${field}"] [data-edit-message]`)?.focus({preventScroll:true});
+ toast("Đã lưu nội dung booking.");
+});
+
 function cardHtml(b,i,cacheIndex){
- const links=`<div class="actions">${linkHtml(b.wa,"WhatsApp")}${linkHtml(b.gm,"Gmail")}${linkHtml(b.zalo,"Zalo")}${b.calendar?linkHtml(b.calendar,"Google Calendar"):""}</div>`;
+ const links=`<div class="ft-booking-links">${linkHtml(b.wa,"WhatsApp")}${linkHtml(b.gm,"Gmail")}${linkHtml(b.zalo,"Zalo")}${linkHtml(b.calendar,"Google Calendar")}${copyButton(b.sub,"Copy Subject","ft-copy-subject")}</div>`;
  const enoughInternalData=!!(b.order&&b.flight&&b.date&&b.time&&b.names.length);
  const internal=isDomestic(b)&&enoughInternalData?internalHtml(b):"";
- const noteLines=[...(b.warnings||[])];
+ const noteLines=(b.warnings||[]).filter(note=>note!=="Không có email khách");
  if(b.skipReason)noteLines.push("Lý do ban đầu bị bỏ qua: "+b.skipReason);
- const notes=noteLines.length?`<div class="status warn"><b>Ghi chú:</b><br>${noteLines.map(esc).join("<br>")}</div>`:"";
- return `<article class="booking" style="background:${i%2===0?"#cddff5":"#f5e0bd"} !important;border-color:${i%2===0?"#93afd5":"#d6b47d"} !important">
+ const notes=noteLines.length?`<section class="ft-booking-notes"><h3>Ghi chú điều phối</h3><ul>${noteLines.map(note=>`<li>${esc(note)}</li>`).join("")}</ul></section>`:"";
+ return `<article class="booking ft-booking-result" data-booking-index="${cacheIndex}" data-booking-number="${i}">
   <div class="topline"><h2>${i+1}. ${esc(b.order||"Không có mã order")} – ${esc(b.agency||"Chưa rõ đối tác")} – ${esc(b.dir||"Không xác định")}${b.names?.[0]?" - "+esc(b.names[0])+(Math.max(Number(b.pax)||0,b.names.length)>1?" + "+(Math.max(Number(b.pax)||0,b.names.length)-1):""):""}</h2></div>
- <div class="booking-fold-buttons"><button type="button" class="mini secondary booking-fold" data-fold="bodyFold-${cacheIndex}" aria-expanded="false">Body EN ▾</button><button type="button" class="mini secondary booking-fold" data-fold="infoFold-${cacheIndex}" aria-expanded="false">Bổ sung ▾</button></div><div id="bodyFold-${cacheIndex}" class="booking-fold-panel" hidden><h3>BODY TIẾNG ANH</h3><textarea class="body-content" data-body-lang="en" id="editBody-${cacheIndex}" style="width:100%;min-height:260px;background:#e0f2fe;color:#123b60">${esc(b.en)}</textarea></div>
- ${b.vi?block("BODY TIẾNG VIỆT",b.vi):""}
- <div class="actions booking-copy-actions">${copyButton(b.sub||"","Copy Subject")} ${copyButton(b.en||"","Copy Body EN","mini secondary")}${b.vi?` ${copyButton(b.vi,"Copy Body VI","mini secondary")}`:""}</div>
+
+ ${messageCard("sub","Subject",b.sub)}
+ ${messageCard("en","Body – English",b.en,b.wa||b.gm,b.wa?"WhatsApp":"Gmail")}
+ ${b.vi?messageCard("vi","Body – Tiếng Việt",b.vi,b.zalo||(b.intl?"https://wa.me/"+b.intl+"?text="+encodeURIComponent(b.vi):""),b.zalo?"Zalo":"WhatsApp"):""}
+ <section class="ft-booking-contact">
+   <h3>Liên hệ khách</h3>
+   ${links}
+   ${!b.email?'<p>Không tạo Gmail vì booking không có email khách.</p>':""}
+ </section>
+ <div class="ft-booking-more"><button type="button" class="mini secondary booking-fold" data-fold="infoFold-${cacheIndex}" aria-controls="infoFold-${cacheIndex}" aria-expanded="false">Bổ sung ▾</button></div>
  ${refundEligible(b)&&b.refundMessage?`<details class="refund-message"><summary style="cursor:pointer;font-weight:700;padding:10px 12px;color:#a12626">Soạn tin nhắn bảo khách hoàn tiền</summary>${block("TIN NHẮN HOÀN TIỀN",b.refundMessage)}<div class="actions">${copyButton(b.refundMessage,"Copy tin nhắn hoàn tiền","mini secondary")}${b.intl?linkHtml("https://wa.me/"+b.intl+"?text="+encodeURIComponent(b.refundMessage),"WhatsApp hoàn tiền"):""}${/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(b.email||"")&&b.order?linkHtml(gmailLink(b.email,"Domestic Fast Track Service – "+b.order+" – Cancellation and Refund Request",b.refundMessage),"Gmail hoàn tiền"):""}</div></details>`:""}
  <div id="infoFold-${cacheIndex}" class="booking-fold-panel" hidden><h3>LIÊN HỆ</h3>
  <div class="kv contact-edit-panel" style="margin:10px 0">
@@ -1160,7 +1252,7 @@ function cardHtml(b,i,cacheIndex){
  <button type="button" class="save-contact" data-contact-index="${cacheIndex}">Cập nhật Body & tạo link</button>
  </div>
  </div>
- </div><div class="contact-links">${links}</div>${internal}${notes}
+ </div>${internal}${notes}
  </article>`;
 }
 function updateBookingContact(index){
@@ -1169,7 +1261,7 @@ function updateBookingContact(index){
  const email=$("contactEmail-"+index)?.value.trim()||"";
  if(email&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)){toast("Email chưa đúng định dạng. Vui lòng kiểm tra lại.",false);return;}
  if(phone&&!/^[+\d][\d\s().-]{6,24}$/.test(phone)){toast("Số điện thoại chưa đúng định dạng. Hãy nhập cả mã quốc gia, ví dụ +84...",false);return;}
- const edited=$("editBody-"+index)?.value||b.en;const manual=edited!==b.en;const flight=($("editFlight-"+index)?.value??b.flight??"").trim().toUpperCase().replace(/\s/g,""),date=($("editDate-"+index)?.value??b.date??"").trim(),time=($("editTime-"+index)?.value??b.time??"").trim(),names=($("editNames-"+index)?.value??b.names.join(", ")).split(",").map(x=>x.trim()).filter(Boolean),order=($("editOrder-"+index)?.value??b.order??"").trim();if(date&&!/^\d{2}\/\d{2}\/\d{4}$/.test(date)||time&&!/^([01]\d|2[0-3]):[0-5]\d$/.test(time)){toast("Kiểm tra định dạng ngày và giờ.",false);return;}const oldFlight=b.flight,oldDate=b.date;const profile=b.bodyProfile||[$("staff").value,$("phone").value,$("hotline").value,$("staffProfile").value];const updated=buildOne({...b,flight,date,time,names,order,phone,email},...profile);if(manual){updated.en=edited.replaceAll("[FLIGHT NUMBER]",flight||"[FLIGHT NUMBER]").replaceAll("[FLIGHT DATE]",date||"[FLIGHT DATE]");}Object.assign(b,updated);
+ const flight=($("editFlight-"+index)?.value??b.flight??"").trim().toUpperCase().replace(/\s/g,""),date=($("editDate-"+index)?.value??b.date??"").trim(),time=($("editTime-"+index)?.value??b.time??"").trim(),names=($("editNames-"+index)?.value??b.names.join(", ")).split(",").map(x=>x.trim()).filter(Boolean),order=($("editOrder-"+index)?.value??b.order??"").trim();if(date&&!/^\d{2}\/\d{2}\/\d{4}$/.test(date)||time&&!/^([01]\d|2[0-3]):[0-5]\d$/.test(time)){toast("Kiểm tra định dạng ngày và giờ.",false);return;}const profile=b.bodyProfile||[$("staff").value,$("phone").value,$("hotline").value,$("staffProfile").value];const updated=buildOne({...b,flight,date,time,names,order,phone,email},...profile);Object.assign(b,updated);
  b.phone=phone;b.email=email;b.intl=internationalPhone(phone,b.country);b.vn=localVNPhone(phone);b.reviewPhone=b.intl?("+"+b.intl):(phone||"Không có số điện thoại");
  b.wa=b.intl&&b.en?"https://wa.me/"+b.intl+"?text="+encodeURIComponent(b.en):"";
  const gmailSubject=gmailBookingSubject(b,b.sub);
@@ -1179,6 +1271,9 @@ function updateBookingContact(index){
  b.warnings=(b.warnings||[]).filter(x=>!x.startsWith("Không chuẩn hóa được số WhatsApp")&&!x.startsWith("Không có email khách")&&!x.startsWith("Email khách không hợp lệ"));
  if(phone&&!b.intl)b.warnings.push("Không chuẩn hóa được số WhatsApp; kiểm tra số và quốc gia hộ chiếu");
  if(!email)b.warnings.push("Không có email khách");
+ const edits={...b.messageEdits};
+ if(edits.en)edits.en=edits.en.replaceAll("[FLIGHT NUMBER]",flight||"[FLIGHT NUMBER]").replaceAll("[FLIGHT DATE]",date||"[FLIGHT DATE]");
+ applyMessageEdits(b,edits);
  if(!historyView)renderFilteredBookings();saveReviewItems([b]);toast("Đã cập nhật liên hệ và lưu lại lịch sử booking.");
 }
 function internalHtml(b){
@@ -1292,7 +1387,7 @@ function renderFilteredBookings(){
  const arrival=shown.filter(x=>x.dir==="ARRIVAL");
  const departure=shown.filter(x=>x.dir==="DEPARTURE");
  const unknown=shown.filter(x=>x.dir!=="ARRIVAL"&&x.dir!=="DEPARTURE");
- const renderGroup=(items,title,kind,accent)=>`<section class="panel booking-direction-group ${kind}" style="border-top:4px solid ${accent}!important">
+ const renderGroup=(items,title,kind)=>`<section class="panel booking-direction-group ${kind}">
   <div class="topline" style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap">
    <h2 style="margin:0!important">${title}</h2>
    <span class="pill">${items.length} booking</span>
@@ -1300,7 +1395,7 @@ function renderFilteredBookings(){
   <div class="booking-direction-list">${items.map((b,i)=>cardHtml(b,i,allBookingsCache.indexOf(b))).join("")||'<p class="muted" style="padding:14px 4px">Không có booking trong mục này.</p>'}</div>
  </section>`;
  const ordered=shown.slice().sort((a,b)=>allBookingsCache.indexOf(a)-allBookingsCache.indexOf(b));
- $("results").innerHTML=renderGroup(ordered,"DANH SÁCH BOOKING ĐÃ SOẠN","ordered-group","#354b86");
+ $("results").innerHTML=renderGroup(ordered,"DANH SÁCH BOOKING ĐÃ SOẠN","ordered-group");
  renderReviewTables();
  const count=$("filterCount");
  if(count) count.textContent=`Đang hiển thị ${shown.length}/${processedBookings.length} booking · ĐÓN ${arrival.length} · TIỄN ${departure.length}`;
@@ -1356,7 +1451,16 @@ function run(){
  const selected=$("staffProfile").value.trim(),profiles=allStaffProfiles();
  const profileKey=Object.keys(profiles).find(k=>k.toLocaleLowerCase("vi").normalize("NFC")===selected.toLocaleLowerCase("vi").normalize("NFC"));
  const staffVN=profileKey?(profiles[profileKey].vnName||profileKey):(selected||"Nhân");
- const made=parsed.map(b=>buildOne(b,staff,phone,hotline,staffVN));
+ loadSavedReview();
+ const previous=new Map([...savedReviewItems,...allBookingsCache].map(b=>[savedReviewKey(b),b]));
+ const made=parsed.map(b=>{
+  const booking=buildOne(b,staff,phone,hotline,staffVN);
+  const saved=previous.get(savedReviewKey(booking));
+  if(saved?.raw===booking.raw&&JSON.stringify(saved?.bodyProfile)===JSON.stringify(booking.bodyProfile)){
+   applyMessageEdits(booking,saved.messageEdits);
+  }
+  return booking;
+ });
  const kept=made.filter(b=>includeAssigned||b.unassigned);
  const skipped=made.filter(b=>!kept.includes(b));
  $("summary").classList.remove("hidden");
@@ -1385,6 +1489,12 @@ $("clearSavedArchive").addEventListener("click",()=>{if(!confirm("Xóa toàn b�
 $("clear").addEventListener("click",()=>{$("raw").value="";$("summary").classList.add("hidden");$("results").innerHTML="";$("reviews").innerHTML="";$("skippedBookings").innerHTML="";processedBookings=[];allBookingsCache=[];skippedBookingsCache=[];saveBookingSession();$("status").textContent="Đã xóa dữ liệu.";});
 document.addEventListener("click",e=>{
  const del=e.target.closest(".delete-saved-review");if(del){const key=del.dataset.savedKey;if(!confirm("Xóa booking này khỏi lịch sử?"))return;savedReviewItems=savedReviewItems.filter(x=>x.key!==key);persistSavedReview();renderSavedReviewArchive();window.FTActivity?.record("doi_soat",{kind:"xoa_booking"});toast("Đã xóa booking khỏi lịch sử.");return;}
+ const editorButton=e.target.closest("[data-edit-message], [data-cancel-message]");
+ if(editorButton){
+  const box=editorButton.closest("[data-message-field]");
+  openMessageEditor(box,box.querySelector("form").hidden);
+  return;
+ }
  const saveContact=e.target.closest(".save-contact");
  if(saveContact){updateBookingContact(Number(saveContact.dataset.contactIndex));return;}
  const composeOne=e.target.closest(".compose-one-skipped");
@@ -1511,5 +1621,170 @@ html body .ft-nav .ft-operations-children .ft-nav-link{padding-left:26px!importa
 <style id="ft-scroll-top-style">html body #ftScrollTop{position:fixed!important;right:16px!important;bottom:calc(16px + env(safe-area-inset-bottom,0px))!important;width:38px!important;height:38px!important;min-width:38px!important;min-height:38px!important;padding:0!important;border:0!important;border-radius:50%!important;background:#35539b!important;color:#fff!important;box-shadow:0 3px 12px #0003!important;z-index:1000;display:grid!important;place-items:center;font-size:22px!important;cursor:pointer}html body #ftScrollTop[hidden]{display:none!important}</style>
 <button type="button" id="ftScrollTop" hidden aria-label="Về đầu trang" title="Về đầu trang">↑</button>
 <script id="ft-scroll-top-script">(()=>{const b=document.getElementById("ftScrollTop");const main=document.getElementById("bookingMain");const root=document.scrollingElement;const sync=()=>{b.hidden=Math.max(window.scrollY,root?.scrollTop||0,main?.scrollTop||0)<200};window.addEventListener("scroll",sync,{passive:true});main?.addEventListener("scroll",sync,{passive:true});b.addEventListener("click",()=>{const behavior=matchMedia("(prefers-reduced-motion: reduce)").matches?"instant":"smooth";window.scrollTo({top:0,behavior});main?.scrollTo({top:0,behavior});});sync();})();</script>
-<style>html body #status:empty{display:none!important}</style><style id="mobile-date-fit">@media(max-width:760px){html body input[type="date"]{display:block!important;box-sizing:border-box!important;width:100%!important;inline-size:100%!important;min-width:0!important;min-inline-size:0!important;max-width:100%!important;max-inline-size:100%!important;margin-inline:0!important;padding-inline:8px!important}html body input[type="date"]::-webkit-date-and-time-value{min-width:0;text-align:center}html body :is(.controls,.toolbar,.filters,.fields,.grid)>*{min-width:0!important;max-width:100%!important}}</style><style id="contact-links-horizontal">html body #ftApp .booking .contact-links .actions{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:8px!important;width:100%!important}html body #ftApp .booking .contact-links .actions>a.linkbtn{box-sizing:border-box!important;width:100%!important;max-width:100%!important;min-width:0!important;margin:0!important;justify-content:center!important;text-align:center!important}</style><style id="booking-alternating-background">html body #ftApp article.booking:nth-of-type(odd){background:#cddff5!important;border:1px solid #93afd5!important}html body #ftApp article.booking:nth-of-type(even){background:#f5e0bd!important;border:1px solid #d6b47d!important}html body #ftApp article.booking{color:#1e293b!important;border-radius:14px!important}html body #ftApp article.booking .topline h2,html body #ftApp article.booking h3{color:#1e293b!important}html body #ftApp article.booking .contact-edit-panel{background:rgba(255,255,255,.75)!important}html body #ftApp article.booking textarea[data-body-lang="en"]{background:#fff!important;color:#123b60!important}</style><style id="booking-fold-style">html body .booking-fold-panel[hidden]{display:none!important}html body .booking-fold-buttons{display:flex!important;gap:8px;flex-wrap:wrap;margin:8px 0}html body .booking-fold-buttons button{width:auto!important;min-height:36px!important;padding:7px 12px!important;font-size:13px!important}html body #ftApp .booking textarea[data-body-lang="en"]{box-sizing:border-box!important;width:100%!important;max-height:none!important;min-height:180px!important;overflow:hidden!important;resize:vertical!important;white-space:pre-wrap!important}</style><script>(()=>{function fit(t){if(!t)return;t.style.setProperty("height","auto","important");t.style.setProperty("height",(t.scrollHeight+4)+"px","important")}document.addEventListener("click",e=>{const b=e.target.closest("button.booking-fold");if(!b)return;const p=document.getElementById(b.dataset.fold);if(!p)return;p.hidden=!p.hidden;b.setAttribute("aria-expanded",String(!p.hidden));b.textContent=b.textContent.replace(/[▾▴]$/,p.hidden?"▾":"▴");if(!p.hidden)requestAnimationFrame(()=>fit(p.querySelector("textarea")));});document.addEventListener("input",e=>{if(e.target.matches("textarea[data-body-lang='en']"))fit(e.target)});window.addEventListener("resize",()=>document.querySelectorAll(".booking-fold-panel:not([hidden]) textarea").forEach(fit));})();</script><style id="booking-button-polish">html body #ftApp .booking .booking-fold-buttons button{background:#245b91!important;color:#fff!important;border:1px solid #194a79!important;font-weight:700!important}html body #ftApp .booking .booking-fold-buttons button+button{background:#18765e!important;border-color:#12604c!important;color:#fff!important}html body #ftApp .booking .booking-copy-actions button{min-height:34px!important;height:auto!important;padding:7px 10px!important;font-size:12px!important;line-height:1.3!important}</style><style id="booking-fold-center">html body #ftApp .booking .booking-fold-buttons{justify-content:center!important;align-items:center!important;width:100%!important}</style><style id="booking-copy-extra-compact">html body #ftApp .booking .booking-copy-actions{display:flex!important;justify-content:center!important;gap:8px!important;flex-wrap:wrap!important}html body #ftApp .booking .booking-copy-actions button{flex:0 1 auto!important;width:auto!important;min-width:0!important;max-width:100%!important;min-height:28px!important;height:auto!important;padding:4px 12px!important;font-size:11px!important;line-height:1.25!important;margin:0!important}</style><style id="booking-contact-row-spacing">html body #ftApp .booking .contact-links:has(a.linkbtn){margin-top:12px!important}html body #ftApp .booking .contact-links .actions{row-gap:10px!important}html body #ftApp .booking .contact-links:not(:has(a.linkbtn)){display:none!important}</style><style>body.history-only #savedReviewTables,body.history-only #savedDailySummary{display:none!important}body.history-only #fullHistory{display:block!important}body.history-only #historyCards{display:grid;gap:12px;margin-top:12px}html body .workspace-switcher{grid-template-columns:repeat(3,minmax(0,1fr))!important}@media(max-width:760px){html body .workspace-switcher{grid-template-columns:1fr!important}}</style><style id="history-layout-fix">html body .workspace-switcher{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:0!important}html body .workspace-switcher .workspace-choice{min-width:0!important;width:100%!important;box-sizing:border-box!important;justify-content:center!important;text-align:center!important}html body .workspace-switcher .workspace-choice:not([aria-current="page"]){background:transparent!important;border-bottom:2px solid transparent!important}html body .workspace-switcher .workspace-choice[aria-current="page"]{background:#e1e9fa!important;border-bottom:3px solid #354b86!important}html body.history-only #savedReviewArchive [hidden]{display:none!important}html body.history-only #savedReviewArchive .archive-nav{margin-bottom:12px!important}html body.history-only #historySearch{display:block!important;margin:0 0 10px!important;max-width:100%!important;min-width:0!important}html body.history-only .history-filter-bar{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:8px 0 12px}html body.history-only #historyFilterToggle{background:#354b86!important;color:white!important;width:auto!important;padding:8px 14px!important}html body.history-only #historyCount{font-size:13px;color:#334155}html body.history-only .saved-archive-filters,html body.history-only .saved-archive-filters>*{box-sizing:border-box!important;min-width:0!important;max-width:100%!important}html body.history-only .saved-archive-filters input,html body.history-only .saved-archive-filters select{box-sizing:border-box!important;width:100%!important;min-width:0!important;max-width:100%!important}html body.history-only #clearSavedArchive{background:transparent!important;color:#991b1b!important;border:1px solid #d8a3a3!important} @media(max-width:760px){html body .workspace-switcher .workspace-choice strong{font-size:11px!important;white-space:normal!important}html body .workspace-switcher .workspace-choice{padding:10px 3px!important}html body.history-only #savedReviewArchive{padding:12px!important}}</style><style id="review-layout-fix">html body.archive-only #savedReviewArchive [hidden]{display:none!important}html body.archive-only #savedReviewArchive .saved-archive-filters,html body.archive-only #savedReviewArchive .saved-archive-filters>*{box-sizing:border-box!important;min-width:0!important;max-width:100%!important}html body.archive-only #savedReviewArchive .saved-archive-filters :is(input,select){box-sizing:border-box!important;width:100%!important;min-width:0!important;max-width:100%!important;inline-size:100%!important;min-inline-size:0!important;margin:0!important}html body.archive-only #savedReviewArchive .archive-date-wrap{position:relative;width:100%;min-width:0;max-width:100%;overflow:hidden}html body.archive-only .archive-date-placeholder{display:none;position:absolute;inset:0;align-items:center;justify-content:center;pointer-events:none;color:#64748b}html body.archive-only .date-empty:not(:focus-within) .archive-date-placeholder{display:flex}html body.archive-only .date-empty:not(:focus-within) input::-webkit-datetime-edit{color:transparent}html body.archive-only #reviewFilterToggle{background:#354b86!important;color:white!important;width:auto!important;padding:8px 14px!important}html body.archive-only .history-filter-bar{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:8px 0 12px}html body.archive-only #reviewCount{font-size:12px;color:#334155}html body.archive-only #clearSavedDate{width:auto!important;min-height:32px!important;padding:5px 10px!important;font-size:12px!important}html body #savedDailySummary>.kv{padding:9px 12px!important;min-height:0!important;margin:6px 0!important}html body #savedDailySummary>.kv:nth-child(odd){background:#cddff5!important;border-color:#93afd5!important}html body #savedDailySummary>.kv:nth-child(even){background:#f5e0bd!important;border-color:#d6b47d!important}html body #savedDailySummary>.kv .hint{margin:3px 0 0!important;color:#334155!important}@media(max-width:760px){html body .workspace-switcher .workspace-choice strong{font-size:clamp(9px,2.8vw,12px)!important;white-space:nowrap!important;letter-spacing:0!important}html body .workspace-switcher .workspace-choice{min-width:0!important;padding:10px 2px!important}html body .workspace-switcher .workspace-copy{min-width:0!important}html body.archive-only #savedReviewArchive{padding:12px!important}}</style><style id="ft-logout-icon-style">#ftSidebar #ftSidebarLogout .ft-nav-icon{color:#344e91!important;display:inline-flex;align-items:center;justify-content:center}#ftSidebar #ftSidebarLogout .ft-nav-icon svg{flex-shrink:0;display:block}</style><style id="booking-summary-collapse-style">html body #ftApp #summary{padding:0!important}html body #ftApp #summary .booking-summary-collapse>summary{cursor:pointer;padding:10px 12px;color:#304579!important;font-weight:750;font-size:15px;line-height:1.4}html body #ftApp #summary .booking-summary-content{padding:0 12px 12px}html body #ftApp #summary .booking-summary-collapse:not([open])>.booking-summary-content{display:none!important}html body #ftApp #summary .booking-summary-content input,html body #ftApp #summary .booking-summary-content select{max-width:100%!important;box-sizing:border-box!important}</style><style id="booking-summary-accent">html body #ftApp #summary .booking-summary-collapse>summary{background:#e3eafa!important;color:#294780!important;border:1px solid #b8c9e9!important;border-radius:8px!important}html body #ftApp #summary .booking-summary-collapse[open]>summary{margin-bottom:10px!important}</style><style id="hide-empty-booking-status">html body #ftApp #status:empty{display:none!important}</style><style id="saved-review-contact-style">html body #savedReviewTables .saved-contact-cell{white-space:nowrap}html body #savedReviewTables .saved-contact-cell a{display:inline-block!important;padding:5px 8px!important;margin:2px!important;border-radius:6px!important;font-size:12px!important;font-weight:700!important;color:#fff!important;text-decoration:none!important}html body #savedReviewTables .saved-contact-wa{background:#16834b!important}html body #savedReviewTables .saved-contact-zalo{background:#0068d9!important}</style><style id="flat-saved-eta">html body #savedReviewTables .saved-eta-cell{min-width:82px!important;text-align:center!important;padding:4px 8px!important}html body #savedReviewTables input.saved-estimated-arrival{display:inline-block!important;box-sizing:border-box!important;width:78px!important;min-width:0!important;max-width:78px!important;height:30px!important;min-height:0!important;padding:0!important;margin:0!important;border:0!important;border-radius:0!important;background:transparent!important;box-shadow:none!important;color:inherit!important;font-size:13px!important;text-align:center!important;appearance:none!important;-webkit-appearance:none!important}html body #savedReviewTables input.saved-estimated-arrival::-webkit-date-and-time-value{text-align:center;min-height:0}html body #savedReviewTables input.saved-estimated-arrival::-webkit-calendar-picker-indicator{margin:0;padding:0;width:12px}html body #savedReviewTables input.saved-estimated-arrival:focus{outline:1px solid #9aaed0!important}</style><style id="saved-premium-colors">html body #ftApp #savedReviewTables .review .tablewrap table tbody tr.saved-premium-row>td,html body #savedReviewTables table tbody tr.saved-premium-row>td{background:var(--premium-bg)!important;background-color:var(--premium-bg)!important;color:#17253b!important}</style><style id="saved-review-completion">html body #savedReviewTables tr.saved-review-completed td:not(.saved-review-state){text-decoration:line-through!important}html body #savedReviewTables tr.saved-review-completed input.saved-estimated-arrival{text-decoration:line-through!important}html body #savedReviewTables tr.saved-review-completed td button,html body #savedReviewTables tr.saved-review-completed td a{text-decoration:none!important}html body #savedReviewTables .saved-review-toggle{background:#187744!important;color:white!important;white-space:nowrap!important}html body #savedReviewTables .saved-review-toggle[aria-pressed="true"]{background:#687588!important}</style></body>
+<style>html body #status:empty{display:none!important}</style><style id="mobile-date-fit">@media(max-width:760px){html body input[type="date"]{display:block!important;box-sizing:border-box!important;width:100%!important;inline-size:100%!important;min-width:0!important;min-inline-size:0!important;max-width:100%!important;max-inline-size:100%!important;margin-inline:0!important;padding-inline:8px!important}html body input[type="date"]::-webkit-date-and-time-value{min-width:0;text-align:center}html body :is(.controls,.toolbar,.filters,.fields,.grid)>*{min-width:0!important;max-width:100%!important}}</style><style id="contact-links-horizontal">html body #ftApp .booking .contact-links .actions{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:8px!important;width:100%!important}html body #ftApp .booking .contact-links .actions>a.linkbtn{box-sizing:border-box!important;width:100%!important;max-width:100%!important;min-width:0!important;margin:0!important;justify-content:center!important;text-align:center!important}</style><style id="booking-alternating-background">html body #ftApp article.booking:nth-of-type(odd){background:#cddff5!important;border:1px solid #93afd5!important}html body #ftApp article.booking:nth-of-type(even){background:#f5e0bd!important;border:1px solid #d6b47d!important}html body #ftApp article.booking{color:#1e293b!important;border-radius:14px!important}html body #ftApp article.booking .topline h2,html body #ftApp article.booking h3{color:#1e293b!important}html body #ftApp article.booking .contact-edit-panel{background:rgba(255,255,255,.75)!important}html body #ftApp article.booking textarea[data-body-lang="en"]{background:#fff!important;color:#123b60!important}</style><style id="booking-fold-style">html body .booking-fold-panel[hidden]{display:none!important}html body .booking-fold-buttons{display:flex!important;gap:8px;flex-wrap:wrap;margin:8px 0}html body .booking-fold-buttons button{width:auto!important;min-height:36px!important;padding:7px 12px!important;font-size:13px!important}html body #ftApp .booking textarea[data-body-lang="en"]{box-sizing:border-box!important;width:100%!important;max-height:none!important;min-height:180px!important;overflow:hidden!important;resize:vertical!important;white-space:pre-wrap!important}</style><script>(()=>{function fit(t){if(!t)return;t.style.setProperty("height","auto","important");t.style.setProperty("height",(t.scrollHeight+4)+"px","important")}document.addEventListener("click",e=>{const b=e.target.closest("button.booking-fold");if(!b)return;const p=document.getElementById(b.dataset.fold);if(!p)return;p.hidden=!p.hidden;b.setAttribute("aria-expanded",String(!p.hidden));b.textContent=b.textContent.replace(/[▾▴]$/,p.hidden?"▾":"▴");if(!p.hidden)requestAnimationFrame(()=>fit(p.querySelector("textarea")));});document.addEventListener("input",e=>{if(e.target.matches("textarea[data-body-lang='en']"))fit(e.target)});window.addEventListener("resize",()=>document.querySelectorAll(".booking-fold-panel:not([hidden]) textarea").forEach(fit));})();</script><style id="booking-button-polish">html body #ftApp .booking .booking-fold-buttons button{background:#245b91!important;color:#fff!important;border:1px solid #194a79!important;font-weight:700!important}html body #ftApp .booking .booking-fold-buttons button+button{background:#18765e!important;border-color:#12604c!important;color:#fff!important}html body #ftApp .booking .booking-copy-actions button{min-height:34px!important;height:auto!important;padding:7px 10px!important;font-size:12px!important;line-height:1.3!important}</style><style id="booking-fold-center">html body #ftApp .booking .booking-fold-buttons{justify-content:center!important;align-items:center!important;width:100%!important}</style><style id="booking-copy-extra-compact">html body #ftApp .booking .booking-copy-actions{display:flex!important;justify-content:center!important;gap:8px!important;flex-wrap:wrap!important}html body #ftApp .booking .booking-copy-actions button{flex:0 1 auto!important;width:auto!important;min-width:0!important;max-width:100%!important;min-height:28px!important;height:auto!important;padding:4px 12px!important;font-size:11px!important;line-height:1.25!important;margin:0!important}</style><style id="booking-contact-row-spacing">html body #ftApp .booking .contact-links:has(a.linkbtn){margin-top:12px!important}html body #ftApp .booking .contact-links .actions{row-gap:10px!important}html body #ftApp .booking .contact-links:not(:has(a.linkbtn)){display:none!important}</style><style>body.history-only #savedReviewTables,body.history-only #savedDailySummary{display:none!important}body.history-only #fullHistory{display:block!important}body.history-only #historyCards{display:grid;gap:12px;margin-top:12px}html body .workspace-switcher{grid-template-columns:repeat(3,minmax(0,1fr))!important}@media(max-width:760px){html body .workspace-switcher{grid-template-columns:1fr!important}}</style><style id="history-layout-fix">html body .workspace-switcher{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:0!important}html body .workspace-switcher .workspace-choice{min-width:0!important;width:100%!important;box-sizing:border-box!important;justify-content:center!important;text-align:center!important}html body .workspace-switcher .workspace-choice:not([aria-current="page"]){background:transparent!important;border-bottom:2px solid transparent!important}html body .workspace-switcher .workspace-choice[aria-current="page"]{background:#e1e9fa!important;border-bottom:3px solid #354b86!important}html body.history-only #savedReviewArchive [hidden]{display:none!important}html body.history-only #savedReviewArchive .archive-nav{margin-bottom:12px!important}html body.history-only #historySearch{display:block!important;margin:0 0 10px!important;max-width:100%!important;min-width:0!important}html body.history-only .history-filter-bar{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:8px 0 12px}html body.history-only #historyFilterToggle{background:#354b86!important;color:white!important;width:auto!important;padding:8px 14px!important}html body.history-only #historyCount{font-size:13px;color:#334155}html body.history-only .saved-archive-filters,html body.history-only .saved-archive-filters>*{box-sizing:border-box!important;min-width:0!important;max-width:100%!important}html body.history-only .saved-archive-filters input,html body.history-only .saved-archive-filters select{box-sizing:border-box!important;width:100%!important;min-width:0!important;max-width:100%!important}html body.history-only #clearSavedArchive{background:transparent!important;color:#991b1b!important;border:1px solid #d8a3a3!important} @media(max-width:760px){html body .workspace-switcher .workspace-choice strong{font-size:11px!important;white-space:normal!important}html body .workspace-switcher .workspace-choice{padding:10px 3px!important}html body.history-only #savedReviewArchive{padding:12px!important}}</style><style id="review-layout-fix">html body.archive-only #savedReviewArchive [hidden]{display:none!important}html body.archive-only #savedReviewArchive .saved-archive-filters,html body.archive-only #savedReviewArchive .saved-archive-filters>*{box-sizing:border-box!important;min-width:0!important;max-width:100%!important}html body.archive-only #savedReviewArchive .saved-archive-filters :is(input,select){box-sizing:border-box!important;width:100%!important;min-width:0!important;max-width:100%!important;inline-size:100%!important;min-inline-size:0!important;margin:0!important}html body.archive-only #savedReviewArchive .archive-date-wrap{position:relative;width:100%;min-width:0;max-width:100%;overflow:hidden}html body.archive-only .archive-date-placeholder{display:none;position:absolute;inset:0;align-items:center;justify-content:center;pointer-events:none;color:#64748b}html body.archive-only .date-empty:not(:focus-within) .archive-date-placeholder{display:flex}html body.archive-only .date-empty:not(:focus-within) input::-webkit-datetime-edit{color:transparent}html body.archive-only #reviewFilterToggle{background:#354b86!important;color:white!important;width:auto!important;padding:8px 14px!important}html body.archive-only .history-filter-bar{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:8px 0 12px}html body.archive-only #reviewCount{font-size:12px;color:#334155}html body.archive-only #clearSavedDate{width:auto!important;min-height:32px!important;padding:5px 10px!important;font-size:12px!important}html body #savedDailySummary>.kv{padding:9px 12px!important;min-height:0!important;margin:6px 0!important}html body #savedDailySummary>.kv:nth-child(odd){background:#cddff5!important;border-color:#93afd5!important}html body #savedDailySummary>.kv:nth-child(even){background:#f5e0bd!important;border-color:#d6b47d!important}html body #savedDailySummary>.kv .hint{margin:3px 0 0!important;color:#334155!important}@media(max-width:760px){html body .workspace-switcher .workspace-choice strong{font-size:clamp(9px,2.8vw,12px)!important;white-space:nowrap!important;letter-spacing:0!important}html body .workspace-switcher .workspace-choice{min-width:0!important;padding:10px 2px!important}html body .workspace-switcher .workspace-copy{min-width:0!important}html body.archive-only #savedReviewArchive{padding:12px!important}}</style><style id="ft-logout-icon-style">#ftSidebar #ftSidebarLogout .ft-nav-icon{color:#344e91!important;display:inline-flex;align-items:center;justify-content:center}#ftSidebar #ftSidebarLogout .ft-nav-icon svg{flex-shrink:0;display:block}</style><style id="booking-summary-collapse-style">html body #ftApp #summary{padding:0!important}html body #ftApp #summary .booking-summary-collapse>summary{cursor:pointer;padding:10px 12px;color:#304579!important;font-weight:750;font-size:15px;line-height:1.4}html body #ftApp #summary .booking-summary-content{padding:0 12px 12px}html body #ftApp #summary .booking-summary-collapse:not([open])>.booking-summary-content{display:none!important}html body #ftApp #summary .booking-summary-content input,html body #ftApp #summary .booking-summary-content select{max-width:100%!important;box-sizing:border-box!important}</style><style id="booking-summary-accent">html body #ftApp #summary .booking-summary-collapse>summary{background:#e3eafa!important;color:#294780!important;border:1px solid #b8c9e9!important;border-radius:8px!important}html body #ftApp #summary .booking-summary-collapse[open]>summary{margin-bottom:10px!important}</style><style id="hide-empty-booking-status">html body #ftApp #status:empty{display:none!important}</style><style id="saved-review-contact-style">html body #savedReviewTables .saved-contact-cell{white-space:nowrap}html body #savedReviewTables .saved-contact-cell a{display:inline-block!important;padding:5px 8px!important;margin:2px!important;border-radius:6px!important;font-size:12px!important;font-weight:700!important;color:#fff!important;text-decoration:none!important}html body #savedReviewTables .saved-contact-wa{background:#16834b!important}html body #savedReviewTables .saved-contact-zalo{background:#0068d9!important}</style><style id="flat-saved-eta">html body #savedReviewTables .saved-eta-cell{min-width:82px!important;text-align:center!important;padding:4px 8px!important}html body #savedReviewTables input.saved-estimated-arrival{display:inline-block!important;box-sizing:border-box!important;width:78px!important;min-width:0!important;max-width:78px!important;height:30px!important;min-height:0!important;padding:0!important;margin:0!important;border:0!important;border-radius:0!important;background:transparent!important;box-shadow:none!important;color:inherit!important;font-size:13px!important;text-align:center!important;appearance:none!important;-webkit-appearance:none!important}html body #savedReviewTables input.saved-estimated-arrival::-webkit-date-and-time-value{text-align:center;min-height:0}html body #savedReviewTables input.saved-estimated-arrival::-webkit-calendar-picker-indicator{margin:0;padding:0;width:12px}html body #savedReviewTables input.saved-estimated-arrival:focus{outline:1px solid #9aaed0!important}</style><style id="saved-premium-colors">html body #ftApp #savedReviewTables .review .tablewrap table tbody tr.saved-premium-row>td,html body #savedReviewTables table tbody tr.saved-premium-row>td{background:var(--premium-bg)!important;background-color:var(--premium-bg)!important;color:#17253b!important}</style><style id="saved-review-completion">html body #savedReviewTables tr.saved-review-completed td:not(.saved-review-state){text-decoration:line-through!important}html body #savedReviewTables tr.saved-review-completed input.saved-estimated-arrival{text-decoration:line-through!important}html body #savedReviewTables tr.saved-review-completed td button,html body #savedReviewTables tr.saved-review-completed td a{text-decoration:none!important}html body #savedReviewTables .saved-review-toggle{background:#187744!important;color:white!important;white-space:nowrap!important}html body #savedReviewTables .saved-review-toggle[aria-pressed="true"]{background:#687588!important}</style>
+<style id="standalone-booking-message-layout">
+html body #ftApp #bookingMain .booking-direction-group.ordered-group{
+  background:#101216!important;
+  color:#f6f7fa!important;
+  border:1px solid #2d313a!important;
+  border-radius:18px!important;
+  padding:clamp(12px,2vw,24px)!important;
+}
+html body #ftApp #bookingMain .ordered-group>.topline h2{
+  color:#f6f7fa!important;
+}
+html body #ftApp #bookingMain article.ft-booking-result{
+  box-sizing:border-box;
+  width:100%;
+  max-width:760px!important;
+  margin:16px auto!important;
+  padding:clamp(12px,2.8vw,28px)!important;
+  background:#101216!important;
+  border:1px solid #343842!important;
+  border-radius:18px!important;
+  color:#f6f7fa!important;
+}
+html body #ftApp #bookingMain .ft-booking-result :is(h2,h3){
+  color:#f6f7fa!important;
+  border-color:#343842!important;
+  overflow-wrap:anywhere;
+}
+html body #ftApp #bookingMain .ft-booking-result>.topline h2{
+  font-size:clamp(15px,2.3vw,19px)!important;
+  line-height:1.4!important;
+}
+html body #ftApp #bookingMain .ft-booking-result :is(.ft-message,.ft-booking-contact,.ft-booking-notes){
+  margin:20px 0 0;
+}
+html body #ftApp #bookingMain .ft-booking-result :is(.ft-message,.ft-booking-contact,.ft-booking-notes)>h3{
+  margin:0 0 10px!important;
+  padding:0!important;
+  font-size:13px!important;
+  font-weight:750!important;
+  line-height:1.4!important;
+  text-transform:uppercase;
+  letter-spacing:.045em;
+}
+.ft-message-box{
+  padding:10px clamp(12px,2.8vw,20px) clamp(14px,2.8vw,20px);
+  background:#20242b;
+  border:1px solid #383e48;
+  border-radius:16px;
+}
+.ft-message-bar,.ft-message-tools{
+  display:flex;
+  align-items:center;
+  gap:3px;
+}
+.ft-message-bar{
+  justify-content:space-between;
+  color:#c0c7d3;
+  font-size:14px;
+  font-weight:600;
+}
+html body #ftApp #bookingMain .ft-booking-result .ft-message-icon{
+  display:inline-grid!important;
+  flex:none!important;
+  place-items:center;
+  width:44px!important;
+  height:44px!important;
+  min-height:44px!important;
+  padding:0!important;
+  margin:0!important;
+  border:1px solid transparent!important;
+  border-radius:10px!important;
+  background:transparent!important;
+  box-shadow:none!important;
+  color:#f6f7fa!important;
+  text-decoration:none!important;
+}
+html body #ftApp #bookingMain .ft-booking-result .ft-message-icon:hover{
+  background:#333a46!important;
+}
+.ft-message-sr{
+  position:absolute;
+  width:1px;
+  height:1px;
+  overflow:hidden;
+  clip-path:inset(50%);
+}
+.ft-message-preview{
+  margin-top:8px;
+  font-size:clamp(16px,2.4vw,18px);
+  line-height:1.65;
+  white-space:pre-wrap;
+  overflow-wrap:anywhere;
+}
+html body #ftApp #bookingMain .ft-message-preview a{
+  color:#a9cafa!important;
+  text-decoration:underline!important;
+  text-underline-offset:3px;
+}
+.ft-booking-result [hidden]{display:none!important}
+.ft-message-edit{margin-top:8px}
+.ft-message-edit .ft-message-tools{justify-content:flex-end;margin-top:8px;gap:8px}
+html body #ftApp #bookingMain .ft-booking-result .ft-message-edit textarea{
+  display:block!important;
+  box-sizing:border-box;
+  width:100%!important;
+  min-width:0!important;
+  max-width:100%!important;
+  padding:10px!important;
+  resize:vertical;
+  background:#15191f!important;
+  border:1px solid #5b6576!important;
+  border-radius:10px!important;
+  color:#f6f7fa!important;
+  font-size:16px!important;
+  line-height:1.55!important;
+  text-align:left!important;
+}
+.ft-booking-links{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+html body #ftApp #bookingMain .ft-booking-result :is(.ft-booking-links .linkbtn,.ft-copy-subject,.ft-message-edit button,.ft-booking-more button){
+  display:inline-flex!important;
+  align-items:center;
+  justify-content:center;
+  box-sizing:border-box;
+  width:auto!important;
+  min-height:44px!important;
+  padding:8px 14px!important;
+  margin:0!important;
+  border:1px solid #687284!important;
+  border-radius:999px!important;
+  background:#252a33!important;
+  color:#f6f7fa!important;
+  box-shadow:none!important;
+  font-size:14px!important;
+  font-weight:600!important;
+  text-decoration:none!important;
+}
+html body #ftApp #bookingMain .ft-booking-result :is(.ft-booking-links .linkbtn,.ft-message-edit button[type="submit"]){
+  background:#dbeaff!important;
+  color:#17294c!important;
+  border-color:#dbeaff!important;
+}
+html body #ftApp #bookingMain .ft-booking-result :is(button,a,textarea):focus-visible{
+  outline:2px solid #8dbbff!important;
+  outline-offset:2px;
+}
+.ft-booking-result .ft-booking-contact p,.ft-booking-result .ft-booking-notes ul{
+  color:#c0c7d3!important;
+  margin:8px 0 0!important;
+  font-size:14px!important;
+  line-height:1.55!important;
+}
+.ft-booking-notes ul{padding-left:1.5em}
+.ft-booking-more{margin:12px 0 0}
+html body #ftApp #bookingMain .ft-booking-result :is(.contact-edit-panel,.contact-edit-panel label){
+  color:#1d2938!important;
+}
+html body #ftApp #bookingMain .ft-booking-result .contact-edit-panel{
+  background:#edf1f7!important;
+}
+@media(max-width:600px){
+  html body #ftApp #bookingMain .booking-direction-group.ordered-group{padding:8px!important}
+  html body #ftApp #bookingMain article.ft-booking-result{padding:12px!important}
+}
+</style>
+</body>
 </html>
