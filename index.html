@@ -5,6 +5,13 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#1d253b">
 <title>Fast Track SGN | Trung tâm điều hành</title>
+<style>html.restoring-session body{visibility:hidden!important}</style>
+<script>
+try {
+ const session=JSON.parse(localStorage.getItem("fasttrack_staff_pin_session_v1"));
+ if(session?.token && Date.parse(session.expiresAt)>Date.now())document.documentElement.classList.add("restoring-session");
+} catch {}
+</script>
 
 
 
@@ -697,6 +704,10 @@ const $=id=>document.getElementById(id);
 const formArea=$("staffAuthFormArea"),signedIn=$("staffSignedIn"),message=$("staffAuthMessage");
 const form=$("staffPinAuthForm"),submit=$("staffPinSubmit"),usernameInput=$("staffPinUsername");
 const pinInput=$("staffPinValue"),confirmInput=$("staffPinConfirm"),confirmWrap=$("staffPinConfirmWrap");
+function workspaceDestination(){
+ const requested=new URLSearchParams(location.search).get("next");
+ return ["don-khach.html","ung-don-khach.html","soan-booking.html","xep-lich.html"].includes(requested)?requested:"soan-booking.html";
+}
 let authMode="login";
 function say(text,good=false){message.textContent=text;message.style.color=good?"#c9d1e8":"#f3d98f";}
 function getToken(){try{return JSON.parse(localStorage.getItem(TOKEN_KEY)||"null");}catch(e){return null;}}
@@ -718,9 +729,9 @@ function setAuthenticatedUI(active){
 async function api(action,payload={},token=null){
  const headers={"Content-Type":"application/json","apikey":SUPABASE_PUBLISHABLE_KEY};
  if(token)headers.Authorization="Bearer "+token;
- const response=await fetch(PIN_API,{method:"POST",headers,body:JSON.stringify({action,...payload})});
+ const response=await fetch(PIN_API,{method:"POST",headers,keepalive:action==="logout",body:JSON.stringify({action,...payload})});
  let data={};try{data=await response.json();}catch(e){}
- if(!response.ok)throw new Error(data.error||"Lỗi kết nối máy chủ.");
+ if(!response.ok)throw Object.assign(new Error(data.error||"Lỗi kết nối máy chủ."),{status:response.status});
  return data;
 }
 function snapshot(){
@@ -759,7 +770,7 @@ form.addEventListener("submit",async event=>{
   if(authMode==="login"&&$("staffRememberAccount").checked&&window.PasswordCredential&&navigator.credentials){try{await navigator.credentials.store(new PasswordCredential({id:username,password:pin}));}catch{}}
   if(authMode==="login")try{if($("staffRememberAccount").checked)localStorage.setItem(rememberKey,username);else localStorage.removeItem(rememberKey);}catch{}
   say("Đăng nhập thành công. Đang mở không gian làm việc…",true);
-  const requestedNext=new URLSearchParams(location.search).get("next");const allowedNext=new Set(["don-khach.html","ung-don-khach.html","soan-booking.html","xep-lich.html"]);location.href=allowedNext.has(requestedNext)?requestedNext:"soan-booking.html";
+  location.replace(workspaceDestination());
  }catch(error){say(error.message||"Không thể đăng nhập. Vui lòng thử lại.");}
  finally{submit.disabled=false;submit.textContent=authMode==="register"?"Tạo tài khoản":"Đăng nhập";}
 });
@@ -779,7 +790,7 @@ $("staffPinChangeForm").addEventListener("submit",async event=>{
 });
 $("staffHomeSignOut").addEventListener("click",async()=>{
  const stored=getToken();
- try{if(stored?.token)await api("logout",{},stored.token);}catch(e){}
+ if(stored?.token)api("logout",{},stored.token).catch(()=>{});
  clearToken();sessionStorage.removeItem(BOOKING_SESSION_KEY);localStorage.removeItem(SAVED_REVIEW_KEY);
  setAuthenticatedUI(false);
  signedIn.hidden=true;formArea.hidden=false;setMode("login");
@@ -788,19 +799,18 @@ $("staffHomeSignOut").addEventListener("click",async()=>{
 (async()=>{
  const stored=getToken();
  const pinSettingsMode=new URLSearchParams(location.search).get("settings")==="pin";
- if(!stored?.token){setMode("login");if(new URLSearchParams(location.search).has("loggedout"))say("Đã đăng xuất. Dữ liệu đã đồng bộ vẫn được giữ trên tài khoản cá nhân.");return;}
- if(!stored.expiresAt||new Date(stored.expiresAt).getTime()<=Date.now()){clearToken();return setMode("login");}
+ if(!stored?.token || !(Date.parse(stored.expiresAt)>Date.now())){clearToken();document.documentElement.classList.remove("restoring-session");setMode("login");if(new URLSearchParams(location.search).has("loggedout"))say("Đã đăng xuất. Dữ liệu đã đồng bộ vẫn được giữ trên tài khoản cá nhân.");return;}
+ if(!pinSettingsMode){location.replace(workspaceDestination());return;}
  try{
-  const result=await api("load",{},stored.token);
-  if(pinSettingsMode){
-   formArea.hidden=true;signedIn.hidden=false;setAuthenticatedUI(true);
-   $("staffPinChangePanel").hidden=false;
-   $("staffSignedInText").textContent="Đã đăng nhập: "+(stored.username||"nhân viên");
-   say("Xác minh PIN hiện tại trước khi đổi sang PIN mới.");
-   return;
-  }
-  const requestedNext=new URLSearchParams(location.search).get("next");const allowedNext=new Set(["don-khach.html","ung-don-khach.html","soan-booking.html","xep-lich.html"]);location.replace(allowedNext.has(requestedNext)?requestedNext:"soan-booking.html");
- }catch(error){clearToken();setMode("login");say("Phiên đăng nhập không còn hợp lệ. Vui lòng đăng nhập lại.");}
+  await api("load",{},stored.token);
+  formArea.hidden=true;signedIn.hidden=false;setAuthenticatedUI(true);
+  $("staffPinChangePanel").hidden=false;
+  $("staffSignedInText").textContent="Đã đăng nhập: "+(stored.username||"nhân viên");
+  say("Xác minh PIN hiện tại trước khi đổi sang PIN mới.");
+ }catch(error){
+  if(error.status===401||error.status===403){clearToken();setMode("login");say("Phiên đăng nhập không còn hợp lệ. Vui lòng đăng nhập lại.");}
+  else{location.replace(workspaceDestination());return;}
+ }finally{document.documentElement.classList.remove("restoring-session");}
 })();
 </script>
 
