@@ -701,12 +701,12 @@ html body #ftApp.ft-collapsed #ftSidebar .ft-brand-mark{width:40px!important;hei
 <section class="panel">
   <h2>1. Nhân viên đang sử dụng</h2>
   <div class="controls">
-    <div><label for="staffProfile">Chọn nhân viên</label><input id="staffProfile" type="text" list="staffProfiles" placeholder="Chọn đúng nhân viên..." value="Nhân" autocomplete="off"><datalist id="staffProfiles"></datalist></div>
-    <div><label for="staff">Tên nhân viên (English, không dấu)</label><input id="staff" type="text" value="Nhan"></div>
-    <div><label for="phone">Điện thoại / WhatsApp</label><input id="phone" type="tel" value="+84 867802129"></div>
+    <div><label for="staffProfile">Chọn nhân viên</label><input id="staffProfile" type="text" list="staffProfiles" placeholder="Chọn đúng nhân viên..." autocomplete="off"><datalist id="staffProfiles"></datalist></div>
+    <div><label for="staff">Tên nhân viên (English, không dấu)</label><input id="staff" type="text"></div>
+    <div><label for="phone">Điện thoại / WhatsApp</label><input id="phone" type="tel"></div>
     <div><label for="hotline">Hotline</label><input id="hotline" type="tel" value="+84 866624188" readonly></div>
   </div>
-  <p class="hint">Nhập hoặc chọn tên nhân viên; hệ thống tự chuẩn hóa tên tiếng Anh và điền số điện thoại / WhatsApp theo hồ sơ đã thiết lập.</p>
+  <p class="hint">Thông tin nhân viên được tự điền theo tài khoản đang đăng nhập.</p>
 </section>
 
 <section class="panel">
@@ -1052,7 +1052,7 @@ function greeting(b){
  if(!refundEligible(b)) return b.names.length?"Dear "+b.names.join(b.names.length===2?" and ":", ")+",":"Dear Guest,";
  return b.names.length?"Dear Mr./Ms. "+b.names.join(b.names.length===2?" and ":", ")+",":"Dear Mr./Ms.,";
 }
-function signature(staff,phone,hotline){return `Best regards,\n${staff}\nPhone/WhatsApp\nMe: ${phone}\nHotline: ${hotline}`}
+function signature(staff,phone,hotline){return `Best regards,\n${staff}\nPhone/WhatsApp\n${phone?"Me: "+phone+"\n":""}Hotline: ${hotline}`}
 function refundBody(b,staff,phone,hotline){
  const g=greeting(b),sig=signature(staff,phone,hotline),ref=b.order?`\n\nBooking Reference: ${b.order}`:"";
  return `${g}\n\nThank you for choosing our Fast Track service.${ref}\n\nWe regret to inform you that we currently do not provide Fast Track services for domestic departures, as domestic airport procedures are generally less crowded and less complicated.\n\nTherefore, we kindly ask you to cancel your booking and contact the booking platform or agency to request a refund.\n\nWe sincerely apologize for the inconvenience and appreciate your understanding.\n\n${sig}`;
@@ -1361,14 +1361,15 @@ function renderSkippedBookings(items,all){
  return `<section class="panel"><div class="topline"><h2>BOOKING BỊ BỎ QUA (${items.length})</h2><span class="pill bad">Có lý do cho từng booking</span></div><p class="hint">Chỉ những booking đã có nhân viên nhận việc mới bị bỏ qua khi không tích tùy chọn. Bấm “Soạn booking này” nếu cần xử lý riêng.</p>${rows}</section>`;
 }
 function run(){
+ if(!$("staff").value.trim()){ $("status").textContent="Vui lòng chọn nhân viên trước khi soạn booking.";return; }
  const includeAssigned=$("includeAssigned").checked;
  const raw=$("raw").value;
  if(!clean(raw)){ $("status").textContent="Bạn chưa dán dữ liệu.";return}
  const parsed=parseBlocks(raw);
- const staff=$("staff").value.trim()||"Nhan",phone=$("phone").value.trim()||"+84 867802129",hotline=$("hotline").value.trim()||"+84 866624188";
+ const staff=$("staff").value.trim(),phone=$("phone").value.trim(),hotline=$("hotline").value.trim()||"+84 866624188";
  const selected=$("staffProfile").value.trim(),profiles=allStaffProfiles();
  const profileKey=Object.keys(profiles).find(k=>k.toLocaleLowerCase("vi").normalize("NFC")===selected.toLocaleLowerCase("vi").normalize("NFC"));
- const staffVN=profileKey?(profiles[profileKey].vnName||profileKey):(selected||"Nhân");
+ const staffVN=profileKey?(profiles[profileKey].vnName||profileKey):selected;
  const made=parsed.map(b=>buildOne(b,staff,phone,hotline,staffVN));
  const kept=made.filter(b=>includeAssigned||b.unassigned);
  const skipped=made.filter(b=>!kept.includes(b));
@@ -1428,9 +1429,11 @@ window.copyText=copyText;
 
 // Lưu phiên Soạn Booking để chuyển qua Lịch sử rồi quay lại không mất dữ liệu.
 const BOOKING_SESSION_KEY="fasttrack_sgn_booking_session_v1";
+let bookingAccount="";
 function saveBookingSession(){
+ if(!bookingAccount)return;
  try{
-  const snapshot={raw:$("raw")?.value||"",includeAssigned:!!$("includeAssigned")?.checked,staffProfile:$("staffProfile")?.value||"",staff:$("staff")?.value||"",phone:$("phone")?.value||"",hotline:$("hotline")?.value||"",savedAt:Date.now()};
+  const snapshot={username:bookingAccount,raw:$("raw")?.value||"",includeAssigned:!!$("includeAssigned")?.checked,staffProfile:$("staffProfile")?.value||"",staff:$("staff")?.value||"",phone:$("phone")?.value||"",hotline:$("hotline")?.value||"",savedAt:Date.now()};
   if(snapshot.raw.trim())sessionStorage.setItem(BOOKING_SESSION_KEY,JSON.stringify(snapshot));
   else{snapshot.cleared=true;sessionStorage.setItem(BOOKING_SESSION_KEY,JSON.stringify(snapshot));}
   if(typeof scheduleCloudSync==="function")scheduleCloudSync();
@@ -1441,22 +1444,6 @@ if(!archiveView)["raw","staffProfile","staff","phone","hotline"].forEach(id=>{
  if(el){el.addEventListener("input",saveBookingSession);el.addEventListener("change",saveBookingSession);}
 });
 if(!archiveView)window.addEventListener("pagehide",saveBookingSession);
-if(!archiveView){
- try{
-  const snapshot=JSON.parse(sessionStorage.getItem(BOOKING_SESSION_KEY)||"null");
-  if(snapshot&&snapshot.raw&&$("raw")){
-   $("raw").value=snapshot.raw;
-   if(snapshot.staffProfile)$("staffProfile").value=snapshot.staffProfile;
-   if(snapshot.staff)$("staff").value=snapshot.staff;
-   if(snapshot.phone)$("phone").value=snapshot.phone;
-   if(snapshot.hotline)$("hotline").value=snapshot.hotline;
-   $("includeAssigned").checked=!!snapshot.includeAssigned;
-   run();
-   $("status").textContent="";
-   $("status").className="status good";
-  }
- }catch(e){console.warn("Không thể khôi phục phiên Soạn Booking:",e);}
-}
 
 </script>
 
@@ -1470,10 +1457,10 @@ const accountEmail=document.getElementById("cloudAccountEmail");
 let activeUser=null,cloudReady=false,syncTimer=null,syncInFlight=false,syncAgain=false;
 function getStoredToken(){try{return JSON.parse(localStorage.getItem(TOKEN_KEY)||"null");}catch(e){return null;}}
 function clearStoredToken(){localStorage.removeItem(TOKEN_KEY);}
-async function api(action,payload={},token=null){
+async function api(action,payload={},token=null,endpoint=PIN_API){
  const headers={"Content-Type":"application/json","apikey":SUPABASE_PUBLISHABLE_KEY};
  if(token)headers.Authorization="Bearer "+token;
- const response=await fetch(PIN_API,{method:"POST",headers,body:JSON.stringify({action,...payload})});
+ const response=await fetch(endpoint,{method:"POST",headers,body:JSON.stringify({action,...payload})});
  let data={};try{data=await response.json();}catch(e){}
  if(!response.ok)throw new Error(data.error||"Lỗi kết nối máy chủ.");
  return data;
@@ -1501,9 +1488,6 @@ function applyState(state){
  renderSavedReviewArchive();
  if(!archiveView&&session&&!session.cleared&&session.raw&&$("raw")){
   $("raw").value=session.raw;
-  if(session.staffProfile)$("staffProfile").value=session.staffProfile;
-  if(session.staff)$("staff").value=session.staff;
-  if(session.phone)$("phone").value=session.phone;
   if(session.hotline)$("hotline").value=session.hotline;
   $("includeAssigned").checked=!!session.includeAssigned;
   run();
@@ -1518,7 +1502,25 @@ function showAuthenticated(username){
  activeUser=username;gateAccountBar.hidden=false;
  accountEmail.textContent="Tài khoản: "+username;
 }
-async function restoreCloudState(username,state){
+function selectAccountStaff(profile, username){
+ const fullName=profile?.full_name?.trim()||username;
+ const key=name=>name.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/đ/g,"d").replace(/[ ._-]/g,"");
+ const aliases={lengocduong:"Ngọc Dương",lyngocdung:"Ngọc Dương",ngocdung:"Ngọc Dương",thanhhang:"Thanh Hùng",david:"David"};
+ const profiles=allStaffProfiles();
+ const name=profiles[fullName]?fullName:aliases[key(fullName)]||Object.keys(profiles).find(n=>key(n)===key(fullName))||fullName;
+ $("staffProfile").value=name;
+ applyStaffProfile();
+ if(!$("staff").value)$("staff").value=fullName.normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/Đ/g,"D").replace(/đ/g,"d");
+}
+async function restoreCloudState(username,state,profile){
+ if(!archiveView){
+  bookingAccount=username;
+  selectAccountStaff(profile,username);
+  const draft=localSnapshot().bookingSession;
+  if(draft?.username===username && Number(draft.savedAt)>Number(state?.bookingSession?.savedAt||0)){
+   state={...state,bookingSession:draft};
+  }
+ }
  showAuthenticated(username);
  applyState(state||{});
  cloudReady=true;
@@ -1568,8 +1570,11 @@ document.getElementById("cloudSignOut").addEventListener("click",async()=>{
   clearStoredToken();location.replace("index.html");return;
  }
  try{
-  const result=await api("load",{},stored.token);
-  await restoreCloudState(result.username||stored.username,result.state||{});
+  const [result,me]=await Promise.all([
+   api("load",{},stored.token),
+   archiveView?null:api("me",{},stored.token,SUPABASE_URL+"/functions/v1/staff-bookings").catch(()=>null)
+  ]);
+  await restoreCloudState(result.username||stored.username,result.state||{},me?.profile);
  }catch(error){
   clearStoredToken();location.replace("index.html");
  }
