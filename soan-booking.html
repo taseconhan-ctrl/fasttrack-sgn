@@ -683,20 +683,29 @@ html body #ftApp.ft-collapsed #ftSidebar .ft-brand-mark{width:40px!important;hei
 <a class="ft-nav-link" hidden style="display:none!important" data-domestic-manager href="loc-khach-quoc-noi.html"><span class="ft-nav-icon">≡</span><span>Lọc khách quốc nội</span></a>
   <a class="ft-nav-link" href="goi-y-phan-hoi.html"><span class="ft-nav-icon">✦</span><span>Gợi ý phản hồi tin nhắn</span></a>
   <a class="ft-nav-link" href="ung-don-khach.html"><span class="ft-nav-icon"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="m7 8 1 1 2-2m2 1h5m-10 5 1 1 2-2m2 1h5m-10 5 1 1 2-2m2 1h5"/></svg></span><span>Danh sách đón khách</span></a>
-  <a class="ft-nav-link" href="ung-don-khach.html?tab=extra#pickupExtraPanel"><span class="ft-nav-icon" aria-hidden="true">＋</span><span>Bổ sung khách phát sinh</span></a>
+  <a class="ft-nav-link" href="#extraBookingSheet" data-extra-sheet><span class="ft-nav-icon" aria-hidden="true">＋</span><span>Bổ sung khách phát sinh</span></a>
   <span class="ft-nav-label">PEOPLE & PLANNING</span><a class="ft-nav-link" href="xep-lich.html" hidden data-manager-schedule><span class="ft-nav-icon">▦</span><span>Xếp lịch</span></a>
  <span class="ft-nav-label" id="staffManagementNavLabel" hidden>ADMINISTRATION</span><a class="ft-nav-link" id="staffManagementNav" href="quan-ly-tai-khoan.html" hidden><span class="ft-nav-icon">⚙</span><span>Quản lý tài khoản</span></a>
  <a class="ft-nav-link" href="index.html?settings=pin"><span class="ft-nav-icon" aria-hidden="true">⚿</span><span>Đổi mã PIN</span></a>
 </nav><div class="ft-sidebar-foot"><span class="ft-status-dot"></span><span>Fast Track SGN</span></div>
  <button type="button" class="ft-nav-link ft-sidebar-logout" id="ftSidebarLogout" aria-label="Đăng xuất"><span class="ft-nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 17l5-5-5-5m5 5H3m9-9h7a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-7"/></svg></span><span>Đăng xuất</span></button>
 </aside>
-<div class="ft-main" id="ftMain"><header class="ft-topbar"><button class="ft-menu-toggle" id="ftMenuToggle" type="button" aria-label="Mở hoặc thu gọn menu" aria-controls="ftSidebar" aria-expanded="true"><span></span><span></span><span></span></button><div class="ft-top-context"><small>FAST TRACK SGN / BOOKING MANAGEMENT</small><b>Soạn Booking & Đối soát</b></div><div class="ft-top-spacer"></div><a class="ft-extra-shortcut" href="ung-don-khach.html?tab=extra#pickupExtraPanel">Bổ sung khách phát sinh</a><a class="ft-account-link" href="#staffProfile">Nhân viên đang sử dụng <span>↗</span></a></header>
+<div class="ft-main" id="ftMain"><header class="ft-topbar"><button class="ft-menu-toggle" id="ftMenuToggle" type="button" aria-label="Mở hoặc thu gọn menu" aria-controls="ftSidebar" aria-expanded="true"><span></span><span></span><span></span></button><div class="ft-top-context"><small>FAST TRACK SGN / BOOKING MANAGEMENT</small><b>Soạn Booking & Đối soát</b></div><div class="ft-top-spacer"></div><a class="ft-extra-shortcut" href="#extraBookingSheet" data-extra-sheet>Bổ sung khách phát sinh</a><a class="ft-account-link" href="#staffProfile">Nhân viên đang sử dụng <span>↗</span></a></header>
 
 
 <div id="cloudAccountBar" hidden><span>☁️ <span id="cloudAccountEmail"></span></span><button type="button" id="cloudSignOut" class="secondary">Đăng xuất</button></div>
 
 <div class="ft-content">
 <main id="bookingMain">
+<dialog id="extraBookingSheet" aria-labelledby="extraSheetTitle" style="width:min(36rem,92vw);box-sizing:border-box;border:0;border-radius:12px;padding:18px">
+  <h2 id="extraSheetTitle">Bổ sung khách phát sinh</h2>
+  <label for="extraBookingRaw">Dán thông tin booking</label>
+  <textarea id="extraBookingRaw" rows="7" style="width:100%;box-sizing:border-box"></textarea>
+  <label for="extraSheetRows">Dòng để dán vào Sheet từ cột A</label>
+  <textarea id="extraSheetRows" rows="3" readonly style="width:100%;box-sizing:border-box"></textarea>
+  <button type="button" id="extraSheetCopy" disabled>Copy dòng Sheet</button>
+  <button type="button" id="extraSheetClose">Đóng</button>
+</dialog>
 <section class="workspace-switcher" aria-label="Chọn khu vực làm việc">
   <a class="workspace-choice composer-choice" href="soan-booking.html" aria-current="page"><span class="workspace-icon">✍️</span><span class="workspace-copy"><strong>SOẠN BOOKING</strong><small>Dán dữ liệu, phân tích và tạo nội dung booking</small></span><span class="workspace-arrow">Mở khu vực →</span></a>
   <a class="workspace-choice archive-choice" href="soan-booking.html?view=archive"><span class="workspace-icon">📚</span><span class="workspace-copy"><strong>ĐỐI SOÁT</strong><small>Xem, lọc và quản lý các booking đã lưu</small></span><span class="workspace-arrow">Mở lịch sử →</span></a>
@@ -865,7 +874,7 @@ function getAssignedStaff(lines){
     if(inline && !/^[-_]+$/.test(inline) && !isServiceNote(inline)) return inline;
     const next=clean(lines[i+1]||"");
     const isStatusValue=value=>/^(?:đã xác nhận|chờ xác nhận|chưa xác nhận|confirmed|pending|cancelled|canceled|đã hủy|đã huỷ|hủy|huỷ)$/i.test(clean(value));
-    if(next && !/^(?:Ghi chú|Ghi chú nhân viên|Special requirements|Email|Country\/region|Trạng thái|Agency)\b/i.test(next) && !/^[-_]+$/.test(next) && !isServiceNote(next) && !isStatusValue(next)) return next;
+    if(next && !/^(?:Ghi chú|Ghi chú nhân viên|Special requirements|Email|Country\/region|Trạng thái|Agency)(?=\s|[:：]|$)/i.test(next) && !/^[-_]+$/.test(next) && !isServiceNote(next) && !isStatusValue(next)) return next;
   }
   for(const raw of lines){
     const value=raw.trim().replace(/^[-*•\s]+|[-*\s]+$/g,"");
@@ -905,6 +914,10 @@ function internationalPhone(raw,country){
  if(!d)return "";
  if(original.startsWith("+")) return d;
  if(d.startsWith("00")) return d.slice(2);
+ // The booking detail page separates an explicit calling code with a space.
+ const prefix=original.match(/^([1-9]\d{0,2})\s+(?=\d|\()/);
+ if(prefix && Object.values(ccMap).includes(prefix[1]) && /^[\d\s().-]+$/.test(original) &&
+    d.length>=8 && d.length<=15 && (prefix[1]!=="1" || d.length===11)) return d;
  const c=ccMap[normalizeCountry(country)];
  if(!c) return "";
  // A number that already contains the passport country's calling code must not be prefixed twice.
@@ -1347,6 +1360,31 @@ function renderFilteredBookings(){
  const count=$("filterCount");
  if(count) count.textContent=`Đang hiển thị ${shown.length}/${processedBookings.length} booking · ĐÓN ${arrival.length} · TIỄN ${departure.length}`;
 }
+
+function extraBookingRow(b){
+ const dir=direction(b);
+ if(!dir || !b.order || !b.names.length) return "";
+ const name=b.names[0]+(b.pax>1?" +"+(b.pax-1):"");
+ const type=(dir==="ARRIVAL"?"Arrival":"Departure")+(isFull(b)?" FULL":"");
+ const staff=clean(b.staffAssign).replace(/^[-_]+$/,"").replace(/^SGN\s*[-–—]?\s*/i,"").replace(/\s+\+?\d[\d\s().-]{5,}\d$/,"");
+ return [normalizeAgency(b.agency),"","",b.flight,name,type,b.time,b.order,staff].map(v=>clean(v).replace(/\s+/g," ")).join("\t");
+}
+const extraSheet=document.getElementById("extraBookingSheet");
+document.querySelectorAll("[data-extra-sheet]").forEach(link=>link.addEventListener("click",event=>{
+ event.preventDefault();
+ extraSheet.showModal();
+ document.getElementById("extraBookingRaw").focus();
+}));
+document.getElementById("extraSheetClose").onclick=()=>extraSheet.close();
+document.getElementById("extraBookingRaw").oninput=event=>{
+ const raw=event.target.value.trim();
+ const rows=raw?parseBlocks(raw).map(extraBookingRow):[];
+ const valid=rows.length>0 && rows.every(Boolean);
+ document.getElementById("extraSheetRows").value=valid?rows.join("\n"):(raw?"Chưa đọc đủ mã order, dịch vụ hoặc tên khách.":"");
+ document.getElementById("extraSheetCopy").disabled=!valid;
+};
+document.getElementById("extraSheetCopy").onclick=()=>copyText(document.getElementById("extraSheetRows").value);
+
 async function copyText(s){
  const value=String(s??"");
  if(!value){toast("Không có nội dung để sao chép.",false);return;}
