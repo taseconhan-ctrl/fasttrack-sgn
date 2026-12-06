@@ -710,7 +710,7 @@ html body #ftApp #bookingMain .workspace-switcher{display:grid!important;grid-te
     <button type="submit">Thêm</button>
   </form>
   <div id="extraSheetResult" hidden>
-    <button type="button" id="extraSheetCopy">Sao chép</button>
+    <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><span id="extraGuestContacts" style="display:contents"></span><button type="button" id="extraSheetCopy">Sao chép</button></div>
     <pre id="extraSheetRows" aria-label="Dòng để dán vào Sheet" style="white-space:pre;overflow-x:auto;max-width:100%;tab-size:4"></pre>
   </div>
 </dialog>
@@ -1397,13 +1397,28 @@ extraRaw.oninput=()=>{
 document.getElementById("extraSheetForm").onsubmit=event=>{
  event.preventDefault();
  const raw=extraRaw.value.trim();
- const rows=raw?parseBlocks(raw).map(extraBookingRow):[];
+ const bookings=raw?parseBlocks(raw):[];
+ const rows=bookings.map(extraBookingRow);
  if(!rows.length || rows.some(row=>!row)){
    extraRaw.setCustomValidity("Vui lòng dán booking có mã order, dịch vụ và tên khách.");
    extraRaw.reportValidity();
    return;
  }
  extraRows.textContent=rows.join("\n");
+ const contacts=document.getElementById("extraGuestContacts");
+ contacts.replaceChildren();
+ for(const booking of bookings){
+   const {wa,gm}=buildOne(booking,$("staff").value.trim(),$("phone").value.trim(),$("hotline").value.trim(),$("staffProfile").value.trim());
+   if(!wa && !gm) continue;
+   const link=document.createElement("a");
+   link.href=wa || gm;
+   link.target="_blank";
+   link.rel="noopener";
+   link.className="linkbtn";
+   const channel=wa?"WhatsApp":"Gmail";
+   link.textContent=bookings.length===1?channel:channel+" · "+booking.order;
+   contacts.append(link);
+ }
  extraResult.hidden=false;
 };
 document.getElementById("extraSheetCopy").onclick=()=>copyText(extraRows.textContent);
