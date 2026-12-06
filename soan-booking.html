@@ -637,6 +637,7 @@ html body #ftApp #bookingMain .workspace-switcher .workspace-choice[aria-current
 html body #ftApp #bookingMain .workspace-switcher .workspace-choice strong{color:#294780!important;font-size:14px!important;font-weight:700!important;-webkit-text-fill-color:#294780!important}
 html body #ftApp #bookingMain :is(.panel,.booking,.review){background:#fff!important;border:1px solid #d4dce9!important;border-radius:8px!important;box-shadow:none!important;padding:14px!important;margin:0 0 16px!important}
 html body #ftApp #bookingMain :is(h2,h3,label,.kv b){color:#1e293b!important;-webkit-text-fill-color:#1e293b!important;background:transparent!important;text-shadow:none!important;box-shadow:none!important}
+html body #ftApp #bookingMain article.booking .topline h2{font-size:15px!important;line-height:1.4!important;overflow-wrap:anywhere}
 html body #ftApp #bookingMain h2{font-size:20px!important;font-weight:700!important;margin:0 0 14px!important;padding:0!important;border:0!important}
 html body #ftApp #bookingMain :is(h2,h3,label)::before,html body #ftApp #bookingMain :is(h2,h3,label)::after{content:none!important;display:none!important}
 html body #ftApp #bookingMain label{font-size:15px!important;font-weight:600!important;padding:0!important;border:0!important;margin:0 0 7px!important}
@@ -1158,7 +1159,7 @@ function cardHtml(b,i,cacheIndex){
  if(b.skipReason)noteLines.push("Lý do ban đầu bị bỏ qua: "+b.skipReason);
  const notes=noteLines.length?`<div class="status warn"><b>Ghi chú:</b><br>${noteLines.map(esc).join("<br>")}</div>`:"";
  return `<article class="booking" style="background:${i%2===0?"#cddff5":"#f5e0bd"} !important;border-color:${i%2===0?"#93afd5":"#d6b47d"} !important">
-  <div class="topline"><h2>${i+1}. ${esc(b.order||"Không có mã order")} – ${esc(b.agency||"Chưa rõ đối tác")} – ${esc(b.dir||"Không xác định")}${b.names?.[0]?" - "+esc(b.names[0])+(Math.max(Number(b.pax)||0,b.names.length)>1?" + "+(Math.max(Number(b.pax)||0,b.names.length)-1):""):""}</h2></div>
+  <div class="topline"><h2>${i+1}. ${esc(b.order||"Không có mã order")} – ${esc(b.agency||"Chưa rõ đối tác")} – ${esc(b.dir||"Không xác định")}${b.flight?" - "+esc(b.flight):""}${b.names?.[0]?" - "+esc(b.names[0])+(Math.max(Number(b.pax)||0,b.names.length)>1?" + "+(Math.max(Number(b.pax)||0,b.names.length)-1):""):""}</h2></div>
  <div class="booking-fold-buttons"><button type="button" class="mini secondary booking-fold" data-fold="bodyFold-${cacheIndex}" aria-expanded="false">Body EN ▾</button><button type="button" class="mini secondary booking-fold" data-fold="infoFold-${cacheIndex}" aria-expanded="false">Bổ sung ▾</button></div><div id="bodyFold-${cacheIndex}" class="booking-fold-panel" hidden><h3>BODY TIẾNG ANH</h3><textarea class="body-content" data-body-lang="en" id="editBody-${cacheIndex}" style="width:100%;min-height:260px;background:#e0f2fe;color:#123b60">${esc(b.en)}</textarea></div>
  ${b.vi?block("BODY TIẾNG VIỆT",b.vi):""}
  <div class="actions booking-copy-actions">${copyButton(b.sub||"","Copy Subject")} ${copyButton(b.en||"","Copy Body EN","mini secondary")}${b.vi?` ${copyButton(b.vi,"Copy Body VI","mini secondary")}`:""}</div>
