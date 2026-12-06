@@ -691,6 +691,13 @@ html body #ftApp #bookingMain #extraBookingSheet .extra-copy{--fill:#fff;--ink:#
 html body #ftApp #bookingMain #extraBookingSheet .extra-wa{--fill:#08764e;--ink:#fff;--edge:#08764e;--glyph:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%221.8%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M21%2011.5a9%209%200%200%201-13%208L3%2021l1.5-5A9%209%200%201%201%2021%2011.5Z%22%2F%3E%3Cpath%20d%3D%22M8%207c-1%203%203%208%207%209l1-2-3-1-1%201-3-3%201-1Z%22%2F%3E%3C%2Fsvg%3E")}
 html body #ftApp #bookingMain #extraBookingSheet .extra-gm{--fill:#324e82;--ink:#fff;--edge:#324e82;--glyph:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%221.8%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Crect%20x%3D%222%22%20y%3D%224%22%20width%3D%2220%22%20height%3D%2216%22%20rx%3D%223%22%2F%3E%3Cpath%20d%3D%22m3%206%209%207%209-7%22%2F%3E%3C%2Fsvg%3E")}
 </style>
+<style id="extra-sheet-heading-style">
+html body #ftApp #bookingMain #extraBookingSheet{border-radius:18px!important;padding:16px!important;box-shadow:0 12px 40px #182c5026!important}
+html body #ftApp #bookingMain #extraBookingSheet .extra-sheet-heading{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0 0 14px;padding:4px 2px 12px;border-bottom:1px solid #dce5f2}
+html body #ftApp #bookingMain #extraBookingSheet #extraSheetTitle{margin:0!important;padding:0!important;border:0!important;background:transparent!important;color:#233b65!important;-webkit-text-fill-color:#233b65!important;font-size:clamp(17px,4.6vw,22px)!important;line-height:1.25!important;letter-spacing:-.02em}
+html body #ftApp #bookingMain #extraBookingSheet #extraSheetClose{flex:none!important;display:grid!important;place-items:center!important;width:44px!important;height:44px!important;margin:0!important;padding:0!important;border:1px solid #dce5f2!important;border-radius:50%!important;background:#f0f4fa!important;box-shadow:none!important;color:#344b70!important;-webkit-text-fill-color:#344b70!important;font-size:22px!important;line-height:1!important}
+html body #ftApp #bookingMain #extraBookingSheet #extraSheetClose:focus-visible{outline:3px solid #4882cf;outline-offset:2px}
+</style>
 </head>
 <body>
 <div class="ft-app" id="ftApp">
@@ -717,7 +724,7 @@ html body #ftApp #bookingMain #extraBookingSheet .extra-gm{--fill:#324e82;--ink:
 <div class="ft-content">
 <main id="bookingMain">
 <dialog id="extraBookingSheet" aria-labelledby="extraSheetTitle" style="width:min(36rem,92vw);box-sizing:border-box;border:0;border-radius:12px;padding:18px">
-  <header style="display:flex;align-items:center;justify-content:space-between"><h2 id="extraSheetTitle">Bổ sung khách phát sinh</h2><button type="button" id="extraSheetClose" aria-label="Đóng">×</button></header>
+  <div class="extra-sheet-heading"><h2 id="extraSheetTitle">Bổ sung khách phát sinh</h2><button type="button" id="extraSheetClose" aria-label="Đóng">×</button></div>
   <form id="extraSheetForm">
     <textarea id="extraBookingRaw" aria-label="Dán thông tin booking" placeholder="Dán thông tin booking…" rows="7" required style="width:100%;box-sizing:border-box;font-size:16px"></textarea>
     <button type="submit" class="extra-action extra-add">Thêm</button>
