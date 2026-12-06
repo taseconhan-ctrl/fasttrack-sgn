@@ -671,6 +671,7 @@ html body #ftApp.ft-collapsed #ftSidebar .ft-brand-mark{width:40px!important;hei
 </style>
 <style id="ft-english-body-green">html body #ftApp .booking pre.body-content[data-body-lang="en"]{background:#e0f2fe!important;color:#123b60!important;border-color:#bae6fd!important}</style>
 <style id="ft-operations-menu-color">#ftSidebar .ft-operations-toggle,#ftSidebar .ft-operations-toggle[aria-expanded="true"]{background:transparent!important;color:#1e293b!important;box-shadow:none!important;font-weight:400!important}#ftSidebar .ft-operations-toggle:hover{background:#f0f4fb!important;color:#1e293b!important}#ftSidebar .ft-operations-toggle .ft-nav-icon,#ftSidebar .ft-operations-chevron{color:inherit!important}</style>
+<style>.ft-topbar .ft-extra-shortcut{margin-inline-start:auto;padding:8px 10px;border-radius:6px;background:#edf2ff;color:#223973;font-weight:700;text-decoration:none;text-align:center}</style>
 </head>
 <body>
 <div class="ft-app" id="ftApp">
@@ -682,13 +683,14 @@ html body #ftApp.ft-collapsed #ftSidebar .ft-brand-mark{width:40px!important;hei
 <a class="ft-nav-link" hidden style="display:none!important" data-domestic-manager href="loc-khach-quoc-noi.html"><span class="ft-nav-icon">≡</span><span>Lọc khách quốc nội</span></a>
   <a class="ft-nav-link" href="goi-y-phan-hoi.html"><span class="ft-nav-icon">✦</span><span>Gợi ý phản hồi tin nhắn</span></a>
   <a class="ft-nav-link" href="ung-don-khach.html"><span class="ft-nav-icon"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="m7 8 1 1 2-2m2 1h5m-10 5 1 1 2-2m2 1h5m-10 5 1 1 2-2m2 1h5"/></svg></span><span>Danh sách đón khách</span></a>
+  <a class="ft-nav-link" href="ung-don-khach.html?tab=extra#pickupExtraPanel"><span class="ft-nav-icon" aria-hidden="true">＋</span><span>Bổ sung khách phát sinh</span></a>
   <span class="ft-nav-label">PEOPLE & PLANNING</span><a class="ft-nav-link" href="xep-lich.html" hidden data-manager-schedule><span class="ft-nav-icon">▦</span><span>Xếp lịch</span></a>
  <span class="ft-nav-label" id="staffManagementNavLabel" hidden>ADMINISTRATION</span><a class="ft-nav-link" id="staffManagementNav" href="quan-ly-tai-khoan.html" hidden><span class="ft-nav-icon">⚙</span><span>Quản lý tài khoản</span></a>
  <a class="ft-nav-link" href="index.html?settings=pin"><span class="ft-nav-icon" aria-hidden="true">⚿</span><span>Đổi mã PIN</span></a>
 </nav><div class="ft-sidebar-foot"><span class="ft-status-dot"></span><span>Fast Track SGN</span></div>
  <button type="button" class="ft-nav-link ft-sidebar-logout" id="ftSidebarLogout" aria-label="Đăng xuất"><span class="ft-nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 17l5-5-5-5m5 5H3m9-9h7a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-7"/></svg></span><span>Đăng xuất</span></button>
 </aside>
-<div class="ft-main" id="ftMain"><header class="ft-topbar"><button class="ft-menu-toggle" id="ftMenuToggle" type="button" aria-label="Mở hoặc thu gọn menu" aria-controls="ftSidebar" aria-expanded="true"><span></span><span></span><span></span></button><div class="ft-top-context"><small>FAST TRACK SGN / BOOKING MANAGEMENT</small><b>Soạn Booking & Đối soát</b></div><div class="ft-top-spacer"></div><a class="ft-account-link" href="#staffProfile">Nhân viên đang sử dụng <span>↗</span></a></header>
+<div class="ft-main" id="ftMain"><header class="ft-topbar"><button class="ft-menu-toggle" id="ftMenuToggle" type="button" aria-label="Mở hoặc thu gọn menu" aria-controls="ftSidebar" aria-expanded="true"><span></span><span></span><span></span></button><div class="ft-top-context"><small>FAST TRACK SGN / BOOKING MANAGEMENT</small><b>Soạn Booking & Đối soát</b></div><div class="ft-top-spacer"></div><a class="ft-extra-shortcut" href="ung-don-khach.html?tab=extra#pickupExtraPanel">Bổ sung khách phát sinh</a><a class="ft-account-link" href="#staffProfile">Nhân viên đang sử dụng <span>↗</span></a></header>
 
 
 <div id="cloudAccountBar" hidden><span>☁️ <span id="cloudAccountEmail"></span></span><button type="button" id="cloudSignOut" class="secondary">Đăng xuất</button></div>
