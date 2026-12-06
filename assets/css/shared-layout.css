@@ -321,3 +321,23 @@ footer{background:#10243b!important}
  .menu .item{min-height:0!important;padding:20px!important}
 }
 @media(prefers-reduced-motion:reduce){*,*:before,*:after{scroll-behavior:auto!important;transition:none!important;animation:none!important}}
+
+/* Keep the booking action the same height on staff and guest pages. */
+html body #ftApp #bookingMain .controls > button#run {
+  box-sizing: border-box;
+  display: inline-flex !important;
+  align-items: center;
+  justify-content: center;
+  align-self: center;
+  flex: 0 0 auto !important;
+  height: 44px !important;
+  padding: 0 12px !important;
+  font-size: 14px !important;
+  line-height: 20px !important;
+}
+@media (max-width: 680px) {
+  html body #ftApp #bookingMain .controls > button#run {
+    width: 100% !important;
+    min-width: 0 !important;
+  }
+}
