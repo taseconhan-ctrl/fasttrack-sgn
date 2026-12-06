@@ -1103,7 +1103,12 @@ function bodyVietnamese(b,staffVN){
  if(!isPartner(b)) return "";
  const address=guestAddressVN(b);
  const opening=address[0].toUpperCase()+address.slice(1);
- const intro=`Em chào ${address},\n\nEm là ${staffVN}, nhân viên sẽ hỗ trợ mình làm thủ tục cho chuyến bay ${b.flight}, ngày ${b.date} lúc ${b.time}.`;
+ const names=(b.names||[]).map(name=>name.trim()
+  .replace(/^(?:mr|mrs|ms|miss|ông|bà|chị)(?:\.\s*|\s+)/iu,"")
+  .replace(/(?:\s+|\/)(?:mr|mrs|ms|miss)\.?$/iu,"")
+  .replace(/\s*\+\s*\d+$/,"").replace(/\s*\/\s*/g," ").trim()).filter(Boolean);
+ const guestNames=names.length>1?names.slice(0,-1).join(", ")+" và "+names.at(-1):(names[0]||"");
+ const intro=`Em chào ${address}${guestNames?" "+guestNames:""},\n\nEm là ${staffVN}, nhân viên sẽ hỗ trợ mình làm thủ tục cho chuyến bay ${b.flight}, ngày ${b.date} lúc ${b.time}.`;
  if(direction(b)==="ARRIVAL") return `${intro}\n\nEm sẽ đợi ${address} trước khu vực nhập cảnh, cầm biển đón như trong hình này ạ:\n${WELCOME}\n\nEm cảm ơn ${address} ạ.`;
  if(direction(b)==="DEPARTURE"&&isDomestic(b)) return `${intro}\n\n${opening} cho em hỏi mấy giờ mình đến sân bay và mình có hành lý ký gửi không ạ?\n\nEm cảm ơn ${address}.`;
  return `${intro}\n\n${opening} cho em hỏi mấy giờ mình đến sân bay ạ?\n\nEm cảm ơn ${address}.`;
