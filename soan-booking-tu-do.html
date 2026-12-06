@@ -1072,8 +1072,8 @@ function bodyVietnamese(b,staffVN){
  if(!isPartner(b)) return "";
  const intro=`em chào anh/chị,\n\nem là ${staffVN}, nhân viên sẽ hỗ trợ mình làm thủ tục cho chuyến bay ${b.flight}, ngày ${b.date} lúc ${b.time}.`;
  if(direction(b)==="ARRIVAL") return `${intro}\n\nEm sẽ đợi anh/chị trước khu vực nhập cảnh, cầm biển đón như trong hình này ạ:\n${WELCOME}\n\nem cảm ơn anh/chị ạ.`;
- if(direction(b)==="DEPARTURE"&&isDomestic(b)) return `${intro}\n\nanh/chị cho em hỏi mấy giờ mình đến sân bay và mình có hành lý ký gửi không ạ?\n\nKhi anh/chị báo giờ dự kiến đến sân bay, em sẽ nhắn lại điểm hẹn cụ thể ạ.\n\nEm cảm ơn anh/chị.`;
- return `${intro}\n\nanh/chị cho em hỏi mấy giờ mình đến sân bay ạ?\n\nKhi anh/chị báo giờ dự kiến đến sân bay, em sẽ nhắn lại điểm hẹn cụ thể ạ.\n\nEm cảm ơn anh/chị.`;
+ if(direction(b)==="DEPARTURE"&&isDomestic(b)) return `${intro}\n\nanh/chị cho em hỏi mấy giờ mình đến sân bay và mình có hành lý ký gửi không ạ?\n\nEm cảm ơn anh/chị.`;
+ return `${intro}\n\nanh/chị cho em hỏi mấy giờ mình đến sân bay ạ?\n\nEm cảm ơn anh/chị.`;
 }
 function subject(b){
  const agency=normalizeAgency(b.agency);
