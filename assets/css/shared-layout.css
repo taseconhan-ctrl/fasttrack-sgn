@@ -341,3 +341,17 @@ html body #ftApp #bookingMain .controls > button#run {
     min-width: 0 !important;
   }
 }
+
+@media (max-width: 760px), (hover: none) and (pointer: coarse) {
+  #ftApp #bookingMain #raw + .controls {
+    display: grid !important;
+    grid-template-columns: minmax(0, 1fr) !important;
+    gap: 10px !important;
+  }
+  #ftApp #bookingMain #raw + .controls > * {
+    grid-column: 1 / -1 !important;
+    box-sizing: border-box;
+    width: 100% !important;
+    min-width: 0 !important;
+  }
+}
