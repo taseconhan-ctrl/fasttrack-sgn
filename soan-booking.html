@@ -698,13 +698,15 @@ html body #ftApp.ft-collapsed #ftSidebar .ft-brand-mark{width:40px!important;hei
 <div class="ft-content">
 <main id="bookingMain">
 <dialog id="extraBookingSheet" aria-labelledby="extraSheetTitle" style="width:min(36rem,92vw);box-sizing:border-box;border:0;border-radius:12px;padding:18px">
-  <h2 id="extraSheetTitle">Bổ sung khách phát sinh</h2>
-  <label for="extraBookingRaw">Dán thông tin booking</label>
-  <textarea id="extraBookingRaw" rows="7" style="width:100%;box-sizing:border-box"></textarea>
-  <label for="extraSheetRows">Dòng để dán vào Sheet từ cột A</label>
-  <textarea id="extraSheetRows" rows="3" readonly style="width:100%;box-sizing:border-box"></textarea>
-  <button type="button" id="extraSheetCopy" disabled>Copy dòng Sheet</button>
-  <button type="button" id="extraSheetClose">Đóng</button>
+  <header style="display:flex;align-items:center;justify-content:space-between"><h2 id="extraSheetTitle">Bổ sung khách phát sinh</h2><button type="button" id="extraSheetClose" aria-label="Đóng">×</button></header>
+  <form id="extraSheetForm">
+    <textarea id="extraBookingRaw" aria-label="Dán thông tin booking" placeholder="Dán thông tin booking…" rows="7" required style="width:100%;box-sizing:border-box;font-size:16px"></textarea>
+    <button type="submit">Thêm</button>
+  </form>
+  <div id="extraSheetResult" hidden>
+    <button type="button" id="extraSheetCopy">Sao chép</button>
+    <pre id="extraSheetRows" aria-label="Dòng để dán vào Sheet" style="white-space:pre;overflow-x:auto;max-width:100%;tab-size:4"></pre>
+  </div>
 </dialog>
 <section class="workspace-switcher" aria-label="Chọn khu vực làm việc">
   <a class="workspace-choice composer-choice" href="soan-booking.html" aria-current="page"><span class="workspace-icon">✍️</span><span class="workspace-copy"><strong>SOẠN BOOKING</strong><small>Dán dữ liệu, phân tích và tạo nội dung booking</small></span><span class="workspace-arrow">Mở khu vực →</span></a>
@@ -1376,14 +1378,27 @@ document.querySelectorAll("[data-extra-sheet]").forEach(link=>link.addEventListe
  document.getElementById("extraBookingRaw").focus();
 }));
 document.getElementById("extraSheetClose").onclick=()=>extraSheet.close();
-document.getElementById("extraBookingRaw").oninput=event=>{
- const raw=event.target.value.trim();
- const rows=raw?parseBlocks(raw).map(extraBookingRow):[];
- const valid=rows.length>0 && rows.every(Boolean);
- document.getElementById("extraSheetRows").value=valid?rows.join("\n"):(raw?"Chưa đọc đủ mã order, dịch vụ hoặc tên khách.":"");
- document.getElementById("extraSheetCopy").disabled=!valid;
+const extraRaw=document.getElementById("extraBookingRaw");
+const extraResult=document.getElementById("extraSheetResult");
+const extraRows=document.getElementById("extraSheetRows");
+extraRaw.oninput=()=>{
+ extraResult.hidden=true;
+ extraRows.textContent="";
+ extraRaw.setCustomValidity("");
 };
-document.getElementById("extraSheetCopy").onclick=()=>copyText(document.getElementById("extraSheetRows").value);
+document.getElementById("extraSheetForm").onsubmit=event=>{
+ event.preventDefault();
+ const raw=extraRaw.value.trim();
+ const rows=raw?parseBlocks(raw).map(extraBookingRow):[];
+ if(!rows.length || rows.some(row=>!row)){
+   extraRaw.setCustomValidity("Vui lòng dán booking có mã order, dịch vụ và tên khách.");
+   extraRaw.reportValidity();
+   return;
+ }
+ extraRows.textContent=rows.join("\n");
+ extraResult.hidden=false;
+};
+document.getElementById("extraSheetCopy").onclick=()=>copyText(extraRows.textContent);
 
 async function copyText(s){
  const value=String(s??"");
