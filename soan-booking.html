@@ -1064,7 +1064,8 @@ function bodyEnglish(b,staff,phone,hotline){
  const ref=b.order?`\n\nBooking Reference: ${b.order}`:"";
  const d=refundEligible(b)?b.date:dateLong(b);
  if(direction(b)==="ARRIVAL"){
-  let intro=`${g}\n\nMy name is ${staff}, and I will be assisting you with the Fast Track arrival service for flight ${b.flight} at Tan Son Nhat International Airport on ${d}.\n\nBefore passport control, please look for the welcome sign shown here: ${WELCOME}`;
+  const meeting=isPartner(b)?"I’ll be waiting for you before passport control with a welcome sign.":`Before passport control, please look for the welcome sign shown here: ${WELCOME}`;
+  let intro=`${g}\n\nMy name is ${staff}, and I will be assisting you with the Fast Track arrival service for flight ${b.flight} at Tan Son Nhat International Airport on ${d}.\n\n${meeting}`;
   const special=/vip|full|business class|thương gia/i.test(b.service);
   const pax=Number(b.pax)||b.names.length;
   if(!isPartner(b)&&pax>0&&pax<5&&!special) intro+=`\n\nAfter landing, please send me a message so I can assist you. If you cannot find me, please go to the clock area in the center of the immigration hall.`;
@@ -1109,7 +1110,7 @@ function bodyVietnamese(b,staffVN){
   .replace(/\s*\+\s*\d+$/,"").replace(/\s*\/\s*/g," ").trim()).filter(Boolean);
  const guestNames=names.length>1?names.slice(0,-1).join(", ")+" và "+names.at(-1):(names[0]||"");
  const intro=`Em chào ${address}${guestNames?" "+guestNames:""},\n\nEm là ${staffVN}, nhân viên sẽ hỗ trợ mình làm thủ tục cho chuyến bay ${b.flight}, ngày ${b.date} lúc ${b.time}.`;
- if(direction(b)==="ARRIVAL") return `${intro}\n\nEm sẽ đợi ${address} trước khu vực nhập cảnh, cầm biển đón như trong hình này ạ:\n${WELCOME}\n\nEm cảm ơn ${address} ạ.`;
+ if(direction(b)==="ARRIVAL") return `${intro}\n\nEm sẽ đợi ${address} trước khu vực nhập cảnh và cầm biển đón để ${address} dễ nhận ra em ạ.\n\nEm cảm ơn ${address} ạ.`;
  if(direction(b)==="DEPARTURE"&&isDomestic(b)) return `${intro}\n\n${opening} cho em hỏi mấy giờ mình đến sân bay và mình có hành lý ký gửi không ạ?\n\nEm cảm ơn ${address}.`;
  return `${intro}\n\n${opening} cho em hỏi mấy giờ mình đến sân bay ạ?\n\nEm cảm ơn ${address}.`;
 }
