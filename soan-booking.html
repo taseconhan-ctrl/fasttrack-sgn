@@ -1081,12 +1081,32 @@ function bodyEnglish(b,staff,phone,hotline){
  }
  return `${g}\n\nMy name is ${staff}, and I will be assisting you with the Fast Track service for flight ${b.flight} at Tan Son Nhat International Airport on ${d}.${ref}\n\nPlease let me know if you need any assistance.\n\n${sig}`;
 }
+function guestAddressVN(b){
+ const neutral="anh/chị";
+ if(b.names?.length!==1 || Number(b.pax)>1)return neutral;
+ const name=b.names[0].normalize("NFC").trim().toLowerCase();
+ if(/[+&]|\s(?:and|và)\s/u.test(name))return neutral;
+ const words=name.match(/[\p{L}]+/gu)||[];
+ const first=words[0],last=words.at(-1);
+ const titles=new Map([["mr","anh"],["ông","anh"],["mrs","chị"],["ms","chị"],["miss","chị"],["bà","chị"],["chị","chị"]]);
+ const title=titles.get(first)||titles.get(last);
+ if(title)return title;
+ const middle=words.slice(1,-1);
+ const pair=words.slice(-2).join(" ");
+ const plain=name===name.normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/đ/g,"d");
+ const male=middle.includes("văn")||(plain && ["minh duc","minh tri","quoc bao","hoang nam","tuan kiet","duc anh"].includes(pair))||/^(?:quang hùng|minh đức|minh trí|quốc bảo|hoàng nam|tuấn kiệt|đức anh)$/.test(pair)||["peter","andrew","michael","john","david","robert","daniel"].includes(first);
+ const female=middle.includes("thị")||(plain && (middle.includes("thi")||["phuong thao","thuy linh","ngoc hue","ngoc mai"].includes(pair)))||/^(?:ngọc hân|thúy hằng|thu hà|thanh thảo|phương thảo|thùy linh|ngọc huệ|ngọc mai)$/.test(pair)||["mary","sarah","susan","jennifer","elizabeth","daniela","michelle"].includes(first);
+ if(male===female)return neutral;
+ return male?"anh":"chị";
+}
 function bodyVietnamese(b,staffVN){
  if(!isPartner(b)) return "";
- const intro=`em chào anh/chị,\n\nem là ${staffVN}, nhân viên sẽ hỗ trợ mình làm thủ tục cho chuyến bay ${b.flight}, ngày ${b.date} lúc ${b.time}.`;
- if(direction(b)==="ARRIVAL") return `${intro}\n\nEm sẽ đợi anh/chị trước khu vực nhập cảnh, cầm biển đón như trong hình này ạ:\n${WELCOME}\n\nem cảm ơn anh/chị ạ.`;
- if(direction(b)==="DEPARTURE"&&isDomestic(b)) return `${intro}\n\nanh/chị cho em hỏi mấy giờ mình đến sân bay và mình có hành lý ký gửi không ạ?\n\nEm cảm ơn anh/chị.`;
- return `${intro}\n\nanh/chị cho em hỏi mấy giờ mình đến sân bay ạ?\n\nEm cảm ơn anh/chị.`;
+ const address=guestAddressVN(b);
+ const opening=address[0].toUpperCase()+address.slice(1);
+ const intro=`Em chào ${address},\n\nEm là ${staffVN}, nhân viên sẽ hỗ trợ mình làm thủ tục cho chuyến bay ${b.flight}, ngày ${b.date} lúc ${b.time}.`;
+ if(direction(b)==="ARRIVAL") return `${intro}\n\nEm sẽ đợi ${address} trước khu vực nhập cảnh, cầm biển đón như trong hình này ạ:\n${WELCOME}\n\nEm cảm ơn ${address} ạ.`;
+ if(direction(b)==="DEPARTURE"&&isDomestic(b)) return `${intro}\n\n${opening} cho em hỏi mấy giờ mình đến sân bay và mình có hành lý ký gửi không ạ?\n\nEm cảm ơn ${address}.`;
+ return `${intro}\n\n${opening} cho em hỏi mấy giờ mình đến sân bay ạ?\n\nEm cảm ơn ${address}.`;
 }
 function subject(b){
  const agency=normalizeAgency(b.agency);
