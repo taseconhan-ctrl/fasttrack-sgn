@@ -1487,9 +1487,9 @@ function clearStoredToken(){localStorage.removeItem(TOKEN_KEY);}
 async function api(action,payload={},token=null,endpoint=PIN_API){
  const headers={"Content-Type":"application/json","apikey":SUPABASE_PUBLISHABLE_KEY};
  if(token)headers.Authorization="Bearer "+token;
- const response=await fetch(endpoint,{method:"POST",headers,body:JSON.stringify({action,...payload})});
+ const response=await fetch(endpoint,{method:"POST",headers,keepalive:action==="logout",body:JSON.stringify({action,...payload})});
  let data={};try{data=await response.json();}catch(e){}
- if(!response.ok)throw new Error(data.error||"Lỗi kết nối máy chủ.");
+ if(!response.ok)throw Object.assign(new Error(data.error||"Lỗi kết nối máy chủ."),{status:response.status});
  return data;
 }
 function localSnapshot(){
@@ -1586,14 +1586,14 @@ function scheduleCloudSync(){if(!cloudReady||!activeUser)return;clearTimeout(syn
 window.scheduleCloudSync=scheduleCloudSync;
 document.getElementById("cloudSignOut").addEventListener("click",async()=>{
  const stored=getStoredToken();cloudReady=false;activeUser=null;clearTimeout(syncTimer);
- try{if(stored?.token)await api("logout",{},stored.token);}catch(e){}
+ if(stored?.token)api("logout",{},stored.token).catch(()=>{});
  clearStoredToken();sessionStorage.removeItem(BOOKING_SESSION_KEY);localStorage.removeItem(SAVED_REVIEW_KEY);savedReviewItems=[];
  if($("raw"))$("raw").value="";
  location.replace("index.html?loggedout=1&v=login-20261128b");
 });
 (async()=>{
  const stored=getStoredToken();
- if(!stored?.token||!stored.expiresAt||new Date(stored.expiresAt).getTime()<=Date.now()){
+ if(!stored?.token||!(Date.parse(stored.expiresAt)>Date.now())){
   clearStoredToken();location.replace("index.html");return;
  }
  try{
@@ -1603,7 +1603,12 @@ document.getElementById("cloudSignOut").addEventListener("click",async()=>{
   ]);
   await restoreCloudState(result.username||stored.username,result.state||{},me?.profile);
  }catch(error){
-  clearStoredToken();location.replace("index.html");
+  if(error.status===401||error.status===403){clearStoredToken();location.replace("index.html");return;}
+  const message=document.createElement("p"),retry=document.createElement("button");
+  message.textContent="Chưa tải được trang làm việc. Vui lòng kiểm tra kết nối và thử lại.";
+  retry.textContent="Thử lại";
+  retry.onclick=()=>location.reload();
+  $("bookingMain").replaceChildren(message,retry);
  }
 })();
 </script>
