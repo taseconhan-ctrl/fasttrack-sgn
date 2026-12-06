@@ -678,6 +678,19 @@ html body #ftApp #bookingMain .workspace-switcher{display:grid!important;grid-te
  html body #ftApp #bookingMain .workspace-switcher .workspace-choice strong{font-size:12px!important;white-space:normal!important;line-height:1.25}
 }
 </style>
+<style id="extra-booking-actions">
+html body #ftApp #bookingMain #extraBookingSheet .extra-action{display:inline-flex!important;align-items:center!important;justify-content:center!important;gap:8px!important;min-height:44px!important;box-sizing:border-box!important;margin:0!important;padding:9px 13px!important;border:1px solid var(--edge)!important;border-radius:10px!important;background:var(--fill)!important;color:var(--ink)!important;-webkit-text-fill-color:var(--ink)!important;font-size:15px!important;font-weight:600!important;line-height:1.25!important;text-decoration:none!important;box-shadow:none!important;cursor:pointer}
+html body #ftApp #bookingMain #extraBookingSheet .extra-action::before{content:"";width:17px;height:17px;flex:none;background:currentColor;mask:var(--glyph) center/contain no-repeat;-webkit-mask:var(--glyph) center/contain no-repeat}
+html body #ftApp #bookingMain #extraBookingSheet #extraSheetForm .extra-action{width:100%!important;margin-top:8px!important}
+html body #ftApp #bookingMain #extraBookingSheet .extra-result-actions{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
+html body #ftApp #bookingMain #extraBookingSheet .extra-result-actions .extra-action{flex:1 1 auto}
+html body #ftApp #bookingMain #extraBookingSheet .extra-action:active{filter:brightness(.92)}
+html body #ftApp #bookingMain #extraBookingSheet .extra-action:focus-visible{outline:3px solid #4882cf!important;outline-offset:2px}
+html body #ftApp #bookingMain #extraBookingSheet .extra-add{--fill:#edf2fc;--ink:#28477c;--edge:#c7d5eb;--glyph:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%221.8%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M12%205v14M5%2012h14%22%2F%3E%3C%2Fsvg%3E")}
+html body #ftApp #bookingMain #extraBookingSheet .extra-copy{--fill:#fff;--ink:#304665;--edge:#c7d2df;--glyph:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%221.8%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Crect%20x%3D%228%22%20y%3D%228%22%20width%3D%2212%22%20height%3D%2213%22%20rx%3D%222%22%2F%3E%3Cpath%20d%3D%22M16%208V5a2%202%200%200%200-2-2H5a2%202%200%200%200-2%202v9a2%202%200%200%200%202%202h3%22%2F%3E%3C%2Fsvg%3E")}
+html body #ftApp #bookingMain #extraBookingSheet .extra-wa{--fill:#08764e;--ink:#fff;--edge:#08764e;--glyph:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%221.8%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M21%2011.5a9%209%200%200%201-13%208L3%2021l1.5-5A9%209%200%201%201%2021%2011.5Z%22%2F%3E%3Cpath%20d%3D%22M8%207c-1%203%203%208%207%209l1-2-3-1-1%201-3-3%201-1Z%22%2F%3E%3C%2Fsvg%3E")}
+html body #ftApp #bookingMain #extraBookingSheet .extra-gm{--fill:#324e82;--ink:#fff;--edge:#324e82;--glyph:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%221.8%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Crect%20x%3D%222%22%20y%3D%224%22%20width%3D%2220%22%20height%3D%2216%22%20rx%3D%223%22%2F%3E%3Cpath%20d%3D%22m3%206%209%207%209-7%22%2F%3E%3C%2Fsvg%3E")}
+</style>
 </head>
 <body>
 <div class="ft-app" id="ftApp">
@@ -707,10 +720,10 @@ html body #ftApp #bookingMain .workspace-switcher{display:grid!important;grid-te
   <header style="display:flex;align-items:center;justify-content:space-between"><h2 id="extraSheetTitle">Bổ sung khách phát sinh</h2><button type="button" id="extraSheetClose" aria-label="Đóng">×</button></header>
   <form id="extraSheetForm">
     <textarea id="extraBookingRaw" aria-label="Dán thông tin booking" placeholder="Dán thông tin booking…" rows="7" required style="width:100%;box-sizing:border-box;font-size:16px"></textarea>
-    <button type="submit">Thêm</button>
+    <button type="submit" class="extra-action extra-add">Thêm</button>
   </form>
   <div id="extraSheetResult" hidden>
-    <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><span id="extraGuestContacts" style="display:contents"></span><button type="button" id="extraSheetCopy">Sao chép</button></div>
+    <div class="extra-result-actions"><span id="extraGuestContacts" style="display:contents"></span><button type="button" id="extraSheetCopy" class="extra-action extra-copy">Sao chép</button></div>
     <pre id="extraSheetRows" aria-label="Dòng để dán vào Sheet" style="white-space:pre;overflow-x:auto;max-width:100%;tab-size:4"></pre>
   </div>
 </dialog>
@@ -1414,7 +1427,7 @@ document.getElementById("extraSheetForm").onsubmit=event=>{
    link.href=wa || gm;
    link.target="_blank";
    link.rel="noopener";
-   link.className="linkbtn";
+   link.className=wa?"extra-action extra-wa":"extra-action extra-gm";
    const channel=wa?"WhatsApp":"Gmail";
    link.textContent=bookings.length===1?channel:channel+" · "+booking.order;
    contacts.append(link);
