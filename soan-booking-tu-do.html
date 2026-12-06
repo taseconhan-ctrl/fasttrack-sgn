@@ -637,6 +637,7 @@ html body #ftApp #bookingMain .workspace-switcher .workspace-choice[aria-current
 html body #ftApp #bookingMain .workspace-switcher .workspace-choice strong{color:#294780!important;font-size:14px!important;font-weight:700!important;-webkit-text-fill-color:#294780!important}
 html body #ftApp #bookingMain :is(.panel,.booking,.review){background:#fff!important;border:1px solid #d4dce9!important;border-radius:8px!important;box-shadow:none!important;padding:14px!important;margin:0 0 16px!important}
 html body #ftApp #bookingMain :is(h2,h3,label,.kv b){color:#1e293b!important;-webkit-text-fill-color:#1e293b!important;background:transparent!important;text-shadow:none!important;box-shadow:none!important}
+html body #ftApp #bookingMain article.booking .topline h2{font-size:15px!important;line-height:1.4!important;overflow-wrap:anywhere}
 html body #ftApp #bookingMain h2{font-size:20px!important;font-weight:700!important;margin:0 0 14px!important;padding:0!important;border:0!important}
 html body #ftApp #bookingMain :is(h2,h3,label)::before,html body #ftApp #bookingMain :is(h2,h3,label)::after{content:none!important;display:none!important}
 html body #ftApp #bookingMain label{font-size:15px!important;font-weight:600!important;padding:0!important;border:0!important;margin:0 0 7px!important}
@@ -1230,7 +1231,7 @@ function cardHtml(b,i,cacheIndex){
  if(b.skipReason)noteLines.push("Lý do ban đầu bị bỏ qua: "+b.skipReason);
  const notes=noteLines.length?`<section class="ft-booking-notes"><h3>Ghi chú điều phối</h3><ul>${noteLines.map(note=>`<li>${esc(note)}</li>`).join("")}</ul></section>`:"";
  return `<article class="booking ft-booking-result" data-booking-index="${cacheIndex}" data-booking-number="${i}">
-  <div class="topline"><h2>${i+1}. ${esc(b.order||"Không có mã order")} – ${esc(b.agency||"Chưa rõ đối tác")} – ${esc(b.dir||"Không xác định")}${b.names?.[0]?" - "+esc(b.names[0])+(Math.max(Number(b.pax)||0,b.names.length)>1?" + "+(Math.max(Number(b.pax)||0,b.names.length)-1):""):""}</h2></div>
+  <div class="topline"><h2>${i+1}. ${esc(b.order||"Không có mã order")} – ${esc(b.agency||"Chưa rõ đối tác")} – ${esc(b.dir||"Không xác định")}${b.flight?" - "+esc(b.flight):""}${b.names?.[0]?" - "+esc(b.names[0])+(Math.max(Number(b.pax)||0,b.names.length)>1?" + "+(Math.max(Number(b.pax)||0,b.names.length)-1):""):""}</h2></div>
 
  ${messageCard("sub","Subject",b.sub)}
  ${messageCard("en","Body – English",b.en,b.wa||b.gm,b.wa?"WhatsApp":"Gmail")}
