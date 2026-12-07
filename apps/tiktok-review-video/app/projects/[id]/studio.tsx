@@ -1,9 +1,9 @@
 "use client";
 import { useEffect, useState } from "react";
-import type { Asset, Blueprint, Script } from "@/src/schema";
+import type { Asset, Blueprint, Product, Script } from "@/src/schema";
 import { Button } from "../../ui/button";
 
-type Data = { status: string; progress: number; seconds: number; error: string | null; output: string | null; blueprint: Blueprint | null; script: Script | null; broll: Asset | null; product: { assets: Asset[] } };
+type Data = { status: string; progress: number; seconds: number; error: string | null; output: string | null; blueprint: Blueprint | null; script: Script | null; broll: Asset | null; product: { assets: Asset[]; details: Product } };
 const phases = ["Phân tích", "Kịch bản", "Duyệt", "Render", "Hoàn tất"];
 const active: Record<string,number> = { analysis: 0, failed: 0, review: 2, render: 3, done: 4 };
 const notes = "Nếu video có tài trợ hoặc link affiliate, hãy bật nhãn nội dung quảng cáo trên TikTok.";
@@ -77,6 +77,7 @@ export function Studio({ id }: { id: string }) {
   const assets = data.broll ? [...data.product.assets, data.broll] : data.product.assets;
   const scene = draft?.scenes[preview];
   const asset = scene && assets[scene.asset];
+  const purchase = data.product.details.purchase;
   return <>
     <ol className="steps">{phases.map((phase, index) => <li key={phase} aria-current={(editing && canEdit ? 1 : active[data.status]) === index ? "step" : undefined}>{phase}</li>)}</ol>
     <div className="stack">
@@ -121,8 +122,8 @@ export function Studio({ id }: { id: string }) {
           {data.blueprint && <section className="card"><h2>Review Blueprint</h2><dl>{Object.entries(data.blueprint).map(([key, value]) => <div key={key}><dt>{labels[key as keyof Blueprint]}</dt><dd>{Array.isArray(value) ? value.join(" → ") : value}</dd></div>)}</dl></section>}
           <section className="card"><h2>Gói đăng bài</h2>
             {canEdit ? <label>Caption bài đăng<textarea value={draft.caption} maxLength={280} onChange={event => { setDraft({ ...draft, caption: event.target.value }); setEditing(true); }} /></label> : <p>{draft.caption}</p>}
-            <p>{draft.hashtags.join(" ")}</p><p className="muted">{posting}</p><p className="muted">{notes}</p>
-            <Button variant="outline" onClick={() => copy(`${draft.caption}\n\n${draft.hashtags.join(" ")}`)}>Sao chép caption và hashtag</Button>
+            <p>{draft.hashtags.join(" ")}</p>{purchase && <a href={purchase} target="_blank" rel="noreferrer">Link mua sản phẩm</a>}<p className="muted">{posting}</p><p className="muted">{notes}</p>
+            <Button variant="outline" onClick={() => copy([draft.caption, draft.hashtags.join(" "), purchase].filter(Boolean).join("\n\n"))}>Sao chép caption và hashtag</Button>
           </section>
         </aside>
       </div>}

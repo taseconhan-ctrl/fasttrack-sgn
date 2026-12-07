@@ -22,7 +22,7 @@ Mở [ứng dụng local](http://localhost:3000). Tạo dự án với một MP4
 - `prisma/` chứa schema PostgreSQL và migration. Compose đợi migration trước khi khởi động web và worker. Redis, PostgreSQL và media có volume riêng.
 - `tests/` kiểm tra schema Blueprint, timeline, giới hạn vùng phụ đề, URL mẫu và kiểm tra trùng thoại.
 
-FFmpeg đếm cảnh và trích tối đa tám keyframe. Với OpenAI, worker gửi audio tạm cho Whisper và keyframe cùng transcript cho Vision để nhận Blueprint. Bước viết kịch bản chỉ nhận Blueprint, dữ liệu sản phẩm và các loại tài nguyên. Worker không lưu transcript hoặc keyframe sau job. Renderer đọc ảnh/clip sản phẩm hoặc B-roll đã chọn, tạo TTS mới, zoom/pan ảnh tĩnh, ghép phụ đề theo cụm và dùng sidechain để giảm âm lượng nhạc nền khi có lời đọc. Phụ đề sử dụng thời lượng audio và số từ để ước lượng mốc chuyển cụm.
+FFmpeg đếm cảnh và trích tối đa tám keyframe. Với OpenAI, worker gửi audio tạm cho Whisper và keyframe cùng transcript cho Vision để nhận Blueprint. Bước viết kịch bản chỉ nhận Blueprint, dữ liệu sản phẩm và các loại tài nguyên. Bản nháp AI qua bước đối chiếu dữ kiện và rà trùng thoại trước khi người dùng duyệt. Worker không lưu transcript hoặc keyframe sau job. Renderer đọc ảnh/clip sản phẩm hoặc B-roll đã chọn, tạo TTS mới, zoom/pan ảnh tĩnh, ghép phụ đề theo cụm và dùng sidechain để giảm âm lượng nhạc nền khi có lời đọc. Phụ đề sử dụng thời lượng audio và số từ để ước lượng mốc chuyển cụm.
 
 ## Biến môi trường
 
@@ -54,6 +54,6 @@ Chạy ngoài Docker cần Node.js 24, FFmpeg có libass/libx264, DejaVu Sans, e
 ## Roadmap
 
 - Xác thực tài khoản, phân quyền dự án, quota và dọn media theo TTL trước khi mở cho nhiều người dùng.
-- Đối chiếu factual claims với dữ liệu sản phẩm theo từng cảnh và căn thời gian phụ đề theo dấu thời gian từng từ.
+- Hiển thị nguồn dữ kiện theo từng cảnh và căn phụ đề bằng dấu thời gian từng từ.
 - Mở rộng provider stock, hỗ trợ nhiều clip minh họa và thêm hồ sơ giọng nói.
 - Cá nhân hóa giờ đăng dựa trên TikTok Analytics. Gợi ý hiện tại là khung giờ thử nghiệm địa phương.

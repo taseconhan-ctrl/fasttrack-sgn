@@ -106,6 +106,7 @@ const worker = new Worker<{ id: string; run: string }>(queueName, async job => {
         timeline(script, options.seconds, assets.length);
         const fields = [...script.hooks, script.caption, ...script.scenes.flatMap(scene => [scene.narration, scene.overlay, scene.caption])];
         if (fields.some(field => hasReferenceDialogue(transcript, field))) throw new Error("Kịch bản trùng lời thoại mẫu.");
+        if (!(await llm.grounded(product, script))) throw new Error("Kịch bản có thông tin chưa được cung cấp.");
       } catch {
         script = draft(product, options, assets.length);
         script.warnings.push("Bản nháp mẫu được dùng vì kịch bản AI không hợp lệ hoặc provider chưa phản hồi.");
@@ -114,7 +115,7 @@ const worker = new Worker<{ id: string; run: string }>(queueName, async job => {
       script.warnings.push("Chế độ local dùng nhịp cắt FFmpeg và kịch bản mẫu. Cấu hình OpenAI để bật Whisper và phân tích Vision.");
     }
     const broll = await fetchBroll(id, product.name, dir).catch(() => undefined);
-    if (broll) script.warnings.push("Có B-roll Pexels để chọn cho cảnh minh họa. Hãy kiểm tra ngữ cảnh và giấy phép trước khi sử dụng.");
+    if (broll && script.warnings.length < 10) script.warnings.push("Có B-roll Pexels để chọn cho cảnh minh họa. Hãy kiểm tra ngữ cảnh và giấy phép trước khi sử dụng.");
     await db.project.updateMany({ where, data: { blueprint, script, broll, status: "review", progress: 100 } });
   } catch (error) {
     const message = error instanceof Error && !("cmd" in error) ? error.message.slice(0, 350) : "Không xử lý được tệp media. Kiểm tra định dạng và thử lại.";
