@@ -1,0 +1,36 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model Product {
+  id        String    @id @default(uuid())
+  createdAt DateTime  @default(now())
+  details   Json
+  assets    Json
+  projects  Project[]
+}
+
+model Project {
+  id        String   @id @default(uuid())
+  createdAt DateTime @default(now())
+  productId String
+  product   Product  @relation(fields: [productId], references: [id])
+  reference String
+  source    String
+  seconds   Int
+  tone      String
+  language  String
+  status    String   @default("analysis")
+  progress  Int      @default(0)
+  blueprint Json?
+  script    Json?
+  broll     Json?
+  output    String?
+  error     String?
+  run       String?
+}
