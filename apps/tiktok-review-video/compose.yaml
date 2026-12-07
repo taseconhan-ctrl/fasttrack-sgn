@@ -1,0 +1,64 @@
+x-app: &app
+  image: tiktok-review-video:local
+  build: .
+  environment:
+    DATABASE_URL: postgresql://review:review@postgres:5432/review
+    REDIS_URL: redis://redis:6379
+    STORAGE_DIR: /data
+  env_file:
+    - path: .env
+      required: false
+  volumes:
+    - media:/data
+  init: true
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: review
+      POSTGRES_PASSWORD: review
+      POSTGRES_DB: review
+    volumes:
+      - postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U review"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+  redis:
+    image: redis:7-alpine
+    command: ["redis-server", "--appendonly", "yes", "--maxmemory-policy", "noeviction"]
+    volumes:
+      - redis:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+  migrate:
+    <<: *app
+    user: root
+    command: ["sh", "-c", "chown node:node /data && npx prisma migrate deploy"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+  web:
+    <<: *app
+    ports: ["3000:3000"]
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      redis:
+        condition: service_healthy
+  worker:
+    <<: *app
+    command: ["npm", "run", "worker"]
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      redis:
+        condition: service_healthy
+volumes:
+  media:
+  postgres:
+  redis:
