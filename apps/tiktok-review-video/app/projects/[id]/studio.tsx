@@ -86,6 +86,7 @@ export function Studio({ id }: { id: string }) {
       {data.status === "failed" && <div><Button onClick={() => action("retry")} disabled={busy}>Phân tích lại</Button></div>}
       {draft && <div className="grid">
         <div className="stack">
+          {data.status === "done" && data.output && <section className="card"><h2>Video hoàn tất</h2><video className="preview" controls playsInline src={`/api/media/${data.output}`} /><Button asChild><a href={`/api/media/${data.output}?download`}>Tải MP4</a></Button></section>}
           {canEdit && <>
             <section className="card"><h2>Kịch bản review</h2>
               {draft.warnings.map((warning, index) => <p className="muted" key={index}>{warning}</p>)}
@@ -111,7 +112,6 @@ export function Studio({ id }: { id: string }) {
             </section>)}
             <div className="actions"><p className="muted">{draft.scenes.reduce((sum, scene) => sum + scene.seconds, 0)} / {data.seconds} giây</p><Button variant="outline" disabled={busy} onClick={() => action("save")}>Lưu kịch bản</Button><Button disabled={busy} onClick={() => action("render")}>Duyệt và render</Button></div>
           </>}
-          {data.status === "done" && data.output && <section className="card"><h2>Video hoàn tất</h2><video className="preview" controls playsInline src={`/api/media/${data.output}`} /><Button asChild><a href={`/api/media/${data.output}?download`}>Tải MP4</a></Button></section>}
         </div>
         <aside className="stack">
           {canEdit && asset && <section className="card"><h2>Xem trước cảnh {preview + 1}</h2>{asset.kind === "image"

@@ -65,7 +65,7 @@ const worker = new Worker<{ id: string; run: string }>(queueName, async job => {
     } else {
       try {
         await command("yt-dlp", [
-          "--ignore-config", "--no-playlist", "--no-cache-dir", "--no-part", "--no-progress", "--socket-timeout", "15",
+          "--ignore-config", "--js-runtimes", "node", "--no-playlist", "--no-cache-dir", "--no-part", "--no-progress", "--socket-timeout", "15",
           "--max-filesize", "60M", "--match-filter", "duration <= 180",
           "-f", "b[ext=mp4][height<=1080]", "-o", reference, "--", referenceUrl(project.reference),
         ]);
