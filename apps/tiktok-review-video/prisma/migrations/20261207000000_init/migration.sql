@@ -35,4 +35,3 @@ CREATE TABLE "Project" (
 
 -- AddForeignKey
 ALTER TABLE "Project" ADD CONSTRAINT "Project_productId_fkey" FOREIGN KEY ("productId") REFERENCES "Product"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
-
