@@ -734,19 +734,6 @@ html body #ftApp #bookingMain #extraBookingSheet #extraSheetClose:focus-visible{
     <pre id="extraSheetRows" aria-label="Dòng để dán vào Sheet" style="white-space:pre;overflow-x:auto;max-width:100%;tab-size:4"></pre>
   </div>
 </dialog>
-<dialog id="pickupContactDialog" aria-labelledby="pickupContactTitle" style="width:min(36rem,92vw);max-height:85dvh;overflow:auto;box-sizing:border-box;border:0;border-radius:14px;padding:18px">
-  <div class="topline"><h2 id="pickupContactTitle">Liên hệ booking</h2><a class="linkbtn" href="ung-don-khach.html">Về Đón khách</a></div>
-  <p id="pickupContactRef"></p>
-  <p id="pickupContactStatus" role="status"></p>
-  <div id="pickupContactLinks" class="actions"></div>
-  <form id="pickupContactForm">
-    <label for="pickupContactRaw">Dán chi tiết booking từ Taseco</label>
-    <a class="linkbtn" href="https://fasttrack.tasecomedia.vn/staff/booking/incoming" target="_blank" rel="noopener noreferrer">Mở Taseco</a>
-    <textarea id="pickupContactRaw" rows="5" required style="width:100%;box-sizing:border-box;font-size:16px" placeholder="Dán cùng mã order, chuyến bay và ngày bay, kèm SĐT hoặc email khách…"></textarea>
-    <button type="submit">Tạo liên kết liên hệ</button>
-  </form>
-  <p class="muted">Nội dung được soạn sẵn, không tự gửi. Kiểm tra người nhận trước khi gửi.</p>
-</dialog>
 <section class="workspace-switcher" aria-label="Chọn khu vực làm việc">
   <a class="workspace-choice composer-choice" href="soan-booking.html" aria-current="page"><span class="workspace-icon">✍️</span><span class="workspace-copy"><strong>SOẠN BOOKING</strong><small>Dán dữ liệu, phân tích và tạo nội dung booking</small></span><span class="workspace-arrow">Mở khu vực →</span></a>
   <a class="workspace-choice archive-choice" href="soan-booking.html?view=archive"><span class="workspace-icon">📚</span><span class="workspace-copy"><strong>ĐỐI SOÁT</strong><small>Xem, lọc và quản lý các booking đã lưu</small></span><span class="workspace-arrow">Mở lịch sử →</span></a>
@@ -1456,56 +1443,6 @@ document.getElementById("extraSheetForm").onsubmit=event=>{
 };
 document.getElementById("extraSheetCopy").onclick=()=>copyText(extraRows.textContent);
 
-function pickupContactRequest(hash){
- const prefix="#pickup-contact?";
- if(!hash.startsWith(prefix))return null;
- const p=new URLSearchParams(hash.slice(prefix.length));
- const order=p.get("order")||"",flight=p.get("flight")||"",date=p.get("date")||"",time=p.get("time")||"";
- if(!/^[A-Z0-9]{6}$/.test(order)||!/^[A-Z0-9]{2,10}$/.test(flight)||!/^\d{4}-\d{2}-\d{2}$/.test(date)||!/^([01]\d|2[0-3]):[0-5]\d$/.test(time))return null;
- return {order,flight,date,time};
-}
-function pickupContactMatch(b,req){
- if(!b||String(b.order||"").trim().toUpperCase()!==req.order||
-  String(b.flight||"").replace(/\s+/g,"").toUpperCase()!==req.flight||
-  dateToIso(b.date)!==req.date||direction(b)!=="ARRIVAL"||
-  !Array.isArray(b.names)||!b.names.length)return false;
- const time=String(b.time||"").trim().padStart(5,"0");
- return time===req.time;
-}
-function pickupContactOpen(reviewItems,raw){
- const req=pickupContactRequest(location.hash);
- if(!req)return;
- const dialog=$("pickupContactDialog"),msg=$("pickupContactStatus"),links=$("pickupContactLinks"),form=$("pickupContactForm"),input=$("pickupContactRaw");
- $("pickupContactRef").textContent=[req.order,req.flight,req.date,req.time].join(" · ");
- function show(b,notice){
-  links.replaceChildren();
-  if(!b){msg.textContent=notice||"Danh sách cảnh báo chưa có SĐT hoặc email. Dán chi tiết đúng booking để soạn liên hệ.";return false;}
-  const {wa,gm,zalo}=buildOne(b,$("staff").value.trim(),$("phone").value.trim(),$("hotline").value.trim(),$("staffProfile").value.trim());
-  for(const [url,label] of [[wa,"WhatsApp"],[gm,"Gmail"],[zalo,"Zalo"]]){
-   if(!url)continue;
-   const a=document.createElement("a");a.href=url;a.target="_blank";a.rel="noopener";a.className="linkbtn";a.textContent=label;links.append(a);
-  }
-  msg.textContent=links.children.length?(notice||"Chọn kênh để mở nội dung soạn sẵn."):"Booking này chưa có số hoặc email khách hợp lệ. Kiểm tra lại phần liên hệ ở Taseco.";
-  return !!links.children.length;
- }
- const current=raw?parseBlocks(raw):[];
- const matching=[...current,...reviewItems].filter(b=>pickupContactMatch(b,req));
- const found=matching.find(b=>b.phone||b.email);
- show(found||matching[0]);
- input.value="";
- form.onsubmit=e=>{
-  e.preventDefault();
-  const records=parseBlocks(input.value.trim());
-  const matches=records.filter(b=>pickupContactMatch(b,req));
-  if(records.length!==1||matches.length!==1){
-   show(null,"Thông tin dán vào không khớp mã order, chuyến bay, ngày hoặc giờ bay trên cảnh báo. Kiểm tra lại booking trước khi liên hệ.");
-   return;
-  }
-  show(matches[0]);
- };
- if(!dialog.open){dialog.showModal();if(!links.children.length)input.focus();}
-}
-
 async function copyText(s){
  const value=String(s??"");
  if(!value){toast("Không có nội dung để sao chép.",false);return;}
@@ -1712,11 +1649,7 @@ async function restoreCloudState(username,state,profile){
  showAuthenticated(username);
  applyState(state||{});
  cloudReady=true;
- if(!archiveView){
-  // Only inspect the authenticated account's state; never use an unscoped browser cache for contact.
-  pickupContactOpen(Array.isArray(state?.reviewItems)?state.reviewItems:[],state?.bookingSession?.raw||"");
-  scheduleCloudSync();
- }
+ if(!archiveView) scheduleCloudSync();
 }
 async function writeCloudState(){
  if(!cloudReady||!activeUser)return;
