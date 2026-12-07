@@ -127,7 +127,20 @@ const worker = new Worker<{ id: string; run: string }>(queueName, async job => {
   }
 }, { connection: connection(), concurrency: 1 });
 
-worker.on("failed", (job, error) => console.error(job?.id, error.message));
+worker.on("failed", (job, error) => {
+  console.error(job?.id, error.message);
+  if (!job) return;
+  void (async () => {
+    if (await job.getState() !== "failed") return;
+    await db.project.updateMany({
+      where: { id: job.data.id, run: job.data.run, status: job.name },
+      data: {
+        status: job.name === "render" ? "review" : "failed",
+        error: "Job đã dừng sau khi thử lại. Hãy chạy lại từ trang dự án.",
+      },
+    });
+  })().catch(error => console.error("Không cập nhật được trạng thái job:", error.message));
+});
 worker.on("error", error => console.error(error.message));
 for (const signal of ["SIGINT", "SIGTERM"] as const) {
   process.on(signal, async () => { await worker.close(); await db.$disconnect(); });
