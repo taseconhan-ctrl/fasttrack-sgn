@@ -48,7 +48,7 @@ export async function PATCH(request: Request, context: Context) {
       try {
         await enqueue(name, id, run);
       } catch {
-        await db.project.updateMany({ where: { id, run, status: name, progress: 0 }, data: { status: project.status, error: "Hàng đợi chưa sẵn sàng." } });
+        await db.project.updateMany({ where: { id, run, status: name, progress: 0 }, data: { status: retry ? "failed" : "review", error: "Hàng đợi chưa sẵn sàng." } });
         return Response.json({ error: "Hàng đợi chưa sẵn sàng." }, { status: 503 });
       }
     }
