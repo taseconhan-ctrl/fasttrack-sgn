@@ -1405,7 +1405,7 @@ function extraBookingRow(b){
  const dir=direction(b);
  if(!dir || !b.order || !b.names.length) return "";
  const name=b.names[0]+(b.pax>1?" +"+(b.pax-1):"");
- const type=(dir==="ARRIVAL"?"Arrival":"Departure")+(isFull(b)?" FULL":"");
+ const type=dir==="DEPARTURE"&&/cao\s*c[aấ]p/i.test(b.service)?"Tiễn cao cấp":(dir==="ARRIVAL"?"Arrival":"Departure")+(isFull(b)?" FULL":"");
  const staff=clean(b.staffAssign).replace(/^[-_]+$/,"").replace(/^SGN\s*[-–—]?\s*/i,"").replace(/\s+\+?\d[\d\s().-]{5,}\d$/,"");
  return [normalizeAgency(b.agency),"","",b.flight,name,type,b.time,b.order,staff].map(v=>clean(v).replace(/\s+/g," ")).join("\t");
 }
