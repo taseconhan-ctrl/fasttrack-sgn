@@ -437,8 +437,10 @@ html body .sgn-guide>p{margin:4px 0;line-height:1.5}
 <div class="toolbar pickup-toolbar">
 <div class="field"><label>Ngày phục vụ</label><div class="pickup-date"><input id="dateFilter" type="date"><span id="pickupDateText" aria-hidden="true"></span></div></div>
 <div class="field"><label>Tìm khách / chuyến bay / order</label><input id="search" type="search" enterkeyhint="search" placeholder="Nhập từ khóa…"></div>
-<div class="pickup-filters"><div class="pickup-filter-grid"><div class="field"><label>Trạng thái</label><select id="statusFilter"><option value="">Tất cả trạng thái</option><option>Chưa phân công</option><option>Đã phân công</option><option>Đang đón</option><option>Đã đón</option><option>Không gặp khách</option></select></div>
-<div class="field"><label>NV phụ trách</label><select id="staffFilter"><option value="">Tất cả nhân viên</option></select></div></div></div>
+<div class="pickup-filters"><div class="pickup-filter-grid"><div class="field"><label for="statusFilter">Trạng thái</label><select id="statusFilter"><option value="">Tất cả trạng thái</option><option>Chưa phân công</option><option>Đã phân công</option><option>Đang đón</option><option>Đã đón</option><option>Không gặp khách</option></select></div>
+<div class="field"><label for="staffFilter">NV phụ trách</label><select id="staffFilter"><option value="">Tất cả nhân viên</option></select></div>
+<div class="field"><label for="agencyFilter">Đối tác</label><select id="agencyFilter"><option value="">Tất cả đối tác</option></select></div>
+<div class="field"><label for="serviceFilter">Loại dịch vụ</label><select id="serviceFilter"><option value="">Tất cả dịch vụ</option></select></div></div></div>
 </div><div id="message" role="status"></div>
 <div class="summary"><div class="stat"><b id="total">0</b><span>Tổng booking</span></div><div class="stat"><b id="pending">0</b><span>Chưa nhận</span></div><div class="stat"><b id="working">0</b><span>Đang đón</span></div><div class="stat"><b id="done">0</b><span>Đã hoàn tất</span></div></div>
 </div></details></section>
@@ -521,7 +523,34 @@ function isArrivalBooking(b){return /^arrival\b/i.test(String(b.service_type||""
 function matchesDirection(b){
  return pickupDirection==="all" || (pickupDirection==="arrival")===isArrivalBooking(b);
 }
-function filtered(){const date=$("dateFilter").value,q=$("search").value.trim().toLowerCase(),status=$("statusFilter").value,staff=$("staffFilter").value;return bookings.filter(b=>isListBooking(b)&&matchesDirection(b)&&(!date||b.service_date===date)&&(!status||b.status===status)&&(!staff||b.responsible_staff===staff)&&(!q||[b.guest_name,b.flight,b.order_id,b.agency,b.responsible_staff,b.pickup_staff].some(v=>String(v||"").toLowerCase().includes(q))))}
+function pickupFilterLabel(b,kind){
+ const label=kind==="agency"?pickupAgencyLabel(b.agency):serviceLabel(b);
+ return String(label||"").trim().replace(/\s+/g," ")||"—";
+}
+function pickupMatchKey(b,kind){
+ return pickupFilterLabel(b,kind).toLocaleLowerCase("vi");
+}
+function refreshPickupFilters(){
+ const rows=bookings.filter(isListBooking);
+ for(const kind of ["agency","service"]){
+  const select=$(kind+"Filter"),current=select.value;
+  const values=new Map();
+  for(const row of rows){
+   const key=pickupMatchKey(row,kind);
+   if(!values.has(key))values.set(key,pickupFilterLabel(row,kind));
+  }
+  if(current&&!values.has(current))values.set(current,select.selectedOptions[0].textContent);
+  const choices=[...values].sort((a,b)=>a[1].localeCompare(b[1],"vi",{numeric:true}));
+  const signature=JSON.stringify(choices);
+  if(select.dataset.choices===signature)continue;
+  select.replaceChildren(select.options[0],...choices.map(([key,label])=>new Option(label,key)));
+  select.value=current;
+  select.dataset.choices=signature;
+ }
+}
+function filtered(){
+ const agency=$("agencyFilter").value,service=$("serviceFilter").value;
+ const date=$("dateFilter").value,q=$("search").value.trim().toLowerCase(),status=$("statusFilter").value,staff=$("staffFilter").value;return bookings.filter(b=>isListBooking(b)&&matchesDirection(b)&&(!agency||pickupMatchKey(b,"agency")===agency)&&(!service||pickupMatchKey(b,"service")===service)&&(!date||b.service_date===date)&&(!status||b.status===status)&&(!staff||b.responsible_staff===staff)&&(!q||[b.guest_name,b.flight,b.order_id,b.agency,b.responsible_staff,b.pickup_staff].some(v=>String(v||"").toLowerCase().includes(q))))}
 const sheetDefaults=[88,64,82,72,180,64,110,88,110,48,130,100];let sheetWidths=sheetDefaults.slice(),sheetDragging=false,sheetLastScroll=0;
 const pickupColumnOrder=sheetDefaults.map((_,i)=>i),pickupManualRows=new Map();function pickupMove(a,from,to){a.splice(to,0,a.splice(from,1)[0])}function pickupArrange(t){const cols=[...t.querySelectorAll("col")],heads=[...t.querySelectorAll("thead th")];pickupColumnOrder.forEach(i=>{cols[i].parentNode.appendChild(cols[i]);heads[i].parentNode.appendChild(heads[i])});t.querySelectorAll("tbody tr").forEach(r=>{const cells=[...r.cells];pickupColumnOrder.forEach(i=>r.appendChild(cells[i]))});}function pickupDragHandle(el,kind,index){let timer=null,active=false,startX,startY,target=null;el.addEventListener("pointerdown",e=>{if(!e.isPrimary||e.button!==0||e.target.closest("input,button,.sheet-resize,.sheet-row-resize"))return;startX=e.clientX;startY=e.clientY;timer=setTimeout(()=>{if(pickupPinch)return;active=true;sheetDragging=true;el.classList.add("pickup-moving");$("cards").classList.add("pickup-drag-lock");try{el.setPointerCapture(e.pointerId)}catch{}},450)});el.addEventListener("pointermove",e=>{if(pickupPinch){clearTimeout(timer);return}if(!active){if(Math.hypot(e.clientX-startX,e.clientY-startY)>8)clearTimeout(timer);return}const hit=document.elementFromPoint(e.clientX,e.clientY);const next=hit?.closest(kind==="column"?"th":"tbody tr");if(target!==next){target?.classList.remove("pickup-drop");target=next;target?.classList.add("pickup-drop")}});const finish=e=>{clearTimeout(timer);if(!active)return;active=false;sheetDragging=false;el.classList.remove("pickup-moving");$("cards").classList.remove("pickup-drag-lock");target?.classList.remove("pickup-drop");if(e.type==="pointerup"&&target){const t=$("cards").querySelector(".worktable");if(kind==="column"){const to=[...t.tHead.rows[0].cells].indexOf(target);if(to>=0&&to!==index){pickupCheckpoint();pickupMove(pickupColumnOrder,index,to);pickupMove(sheetWidths,index,to);pickupSave();render()}}else{const ids=[...t.tBodies[0].rows].map(r=>r.dataset.rowId),from=ids.indexOf(el.closest("tr").dataset.rowId),to=ids.indexOf(target.dataset.rowId);if(from>=0&&to>=0&&from!==to){pickupCheckpoint();pickupMove(ids,from,to);const key=$("dateFilter").value,prior=pickupManualRows.get(key)||[];pickupManualRows.set(key,[...ids,...prior.filter(id=>!ids.includes(id))]);pickupSave();render()}}}target=null};el.addEventListener("pointerup",finish);el.addEventListener("pointercancel",finish);el.addEventListener("pointerleave",()=>{if(!active)clearTimeout(timer)})}function pickupBindMove(t){t.querySelectorAll("thead th").forEach((h,i)=>pickupDragHandle(h,"column",i));}const pickupRowHeights=new Map();function applyPickupRowHeights(t){t.querySelectorAll('tbody tr[data-row-id]').forEach(row=>{const id=row.dataset.rowId;const apply=()=>{const h=pickupRowHeights.get(id);if(h)row.querySelectorAll('td').forEach(td=>td.style.setProperty('height',h+'px','important'))};apply();const cell=row.querySelector('[data-label="Agency"]')||row.cells[0];if(!cell||cell.querySelector('.sheet-row-resize'))return;const grip=document.createElement('span');grip.className='sheet-row-resize';grip.title='Kéo để chỉnh chiều cao hàng';grip.addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();pickupCheckpoint();sheetDragging=true;$("cards").classList.add("pickup-drag-lock");const start=e.clientY,h=row.getBoundingClientRect().height/tableZoom;grip.setPointerCapture(e.pointerId);const move=ev=>{pickupRowHeights.set(id,Math.max(30,Math.min(400,Math.round(h+(ev.clientY-start)/tableZoom))));apply()};const end=()=>{sheetDragging=false;pickupSave();$("cards").classList.remove("pickup-drag-lock");grip.removeEventListener('pointermove',move);grip.removeEventListener('pointerup',end);grip.removeEventListener('pointercancel',end)};grip.addEventListener('pointermove',move);grip.addEventListener('pointerup',end);grip.addEventListener('pointercancel',end)});cell.appendChild(grip)})}function pickupColumnHidden(position){
  const id=pickupColumnOrder[position];
@@ -666,7 +695,7 @@ async function load(silent=false){if(loadingBookings||(silent&&(sheetDragging||p
     return keys.length===Object.keys(old).length&&keys.every(k=>old[k]===b[k]);
   })){pickupUnassignedAlerts();return true}
  }
- bookings=next;render();if(!silent)say("");return true;}finally{loadingBookings=false}}
+ bookings=next;refreshPickupFilters();render();if(!silent)say("");return true;}finally{loadingBookings=false}}
 async function uploadEvidence(id,file){const fd=new FormData();fd.append("action","upload_evidence");fd.append("id",id);fd.append("file",file);const r=await fetch(API,{method:"POST",headers:{"apikey":KEY,"Authorization":"Bearer "+token},body:fd});let d={};try{d=await r.json()}catch{}if(!r.ok)throw new Error(d.error||"Không tải được ảnh");return d}
 async function showEvidence(id){evidenceBookingId=id;$("evidenceUpload").hidden=true;$("evidenceContent").textContent="Đang tải ảnh…";$("evidenceFile").value="";$("evidenceLibrary").value="";$("evidenceFile").dataset.source="";$("evidenceSelected").textContent="Chưa chọn ảnh.";$("evidenceDialog").showModal();const d=await call("list_evidence",{id});$("evidenceContent").innerHTML=(d.evidence||[]).map(x=>'<div class="history-row"><a href="'+esc(x.signed_url)+'" target="_blank" rel="noopener"><img src="'+esc(x.signed_url)+'" alt="Ảnh minh chứng" style="display:block;max-width:100%;max-height:220px;object-fit:contain;border-radius:8px;margin-bottom:6px"></a><b>'+esc(x.staff_name)+'</b> · '+esc(new Date(x.created_at).toLocaleString("vi-VN"))+'<div class="sub">'+esc(x.original_filename)+'</div></div>').join("")||'<p class="sub">Chưa có ảnh minh chứng cho booking này.</p>'}
 function openEdit(b){editing=b;$("editArrival").value=b.estimated_arrival_time||"";$("editGate").value=b.parking_gate||"";$("editFlight").value=b.flight||"";$("editGuest").value=b.guest_name||"";$("editAgency").value=b.agency||"";$("editTime").value=b.service_time||"";$("editType").value=b.service_type||"";$("editOrder").value=b.order_id||"";$("editDialog").showModal()}
@@ -742,7 +771,7 @@ $("evidenceFile").addEventListener("change",()=>evidenceChosen($("evidenceFile")
 $("evidenceLibrary").addEventListener("change",()=>evidenceChosen($("evidenceLibrary")));
 $("evidenceUpload").addEventListener("click",saveSelectedEvidence);
 $("evidenceLocalSave").addEventListener("click",()=>{const f=$("evidenceFile").files[0]||$("evidenceLibrary").files[0];if(f){ticketDownload(f);localTicketRequested=f;}else say("Chưa chọn ảnh. Hãy chụp hoặc chọn ảnh trước.")});
-["dateFilter","statusFilter","staffFilter"].forEach(id=>$(id).addEventListener("input",render));
+["dateFilter","statusFilter","staffFilter","agencyFilter","serviceFilter"].forEach(id=>$(id).addEventListener("input",render));
 let pickupSearchFrame=0;
 $("search").addEventListener("input",()=>{
  if(!pickupSearchFrame)pickupSearchFrame=requestAnimationFrame(()=>{pickupSearchFrame=0;render()});
@@ -985,4 +1014,8 @@ html body #ftApp #ftMain #app #cards .pickup-actions button:focus-visible {outli
  html body #ftApp #ftMain #app #cards .pickup-actions button.pickup-export-sheet {padding:0 8px!important}
  html body #ftApp #ftMain #app #cards .pickup-actions button svg {display:none!important}
 }
+</style><style>
+html body #app #pickupSetupPane .pickup-filter-grid .field{min-width:0!important}
+html body #app #pickupSetupPane .pickup-filter-grid select{box-sizing:border-box!important;min-width:0!important;width:100%!important;max-width:100%!important;text-overflow:ellipsis}
+@media(min-width:1050px){html body #app #pickupSetupPane .pickup-filter-grid{grid-template-columns:repeat(4,minmax(0,1fr))}}
 </style></body></html>
