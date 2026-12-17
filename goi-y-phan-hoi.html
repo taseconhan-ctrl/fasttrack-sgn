@@ -22,20 +22,37 @@ label{display:block;font-weight:700;margin:12px 0 6px}textarea{font:inherit;colo
 @media(prefers-reduced-motion:reduce){.ft-sidebar{transition:none}}
 </style>
 <style id="ft-operations-menu-color">#ftSidebar .ft-operations-toggle,#ftSidebar .ft-operations-toggle[aria-expanded="true"]{background:transparent!important;color:#293952!important;box-shadow:none!important;font-weight:400!important}#ftSidebar .ft-operations-toggle:hover{background:#f0f4fb!important;color:#293952!important}#ftSidebar .ft-operations-toggle .ft-nav-icon,#ftSidebar .ft-operations-chevron{color:inherit!important}</style>
-</head>
+<style id="sgn-quick-ui">
+html{scroll-behavior:auto!important}
+html body #ftApp :is(#ftSidebar,#ftMain,.ft-nav-link,.ft-topbar,.workspace-choice,.item){transition:none!important;animation:none!important}
+html body #ftApp #ftSidebar .ft-nav-link {min-height:38px!important;padding-block:7px!important;line-height:1.35!important;white-space:normal!important}
+html body #ftApp #ftSidebar .ft-nav-link.active {font-weight:700!important}
+html body :is(button,a,summary){touch-action:manipulation}
+html body :is(button,a,summary,input,textarea,select):focus-visible{outline:2px solid #3970bf;outline-offset:2px}
+html body details.sgn-guide{margin:7px 0;font-size:13px;color:#455879}
+html body details.sgn-guide summary{font-weight:600;cursor:pointer;color:#2c4e88;padding:4px 0}
+html body .sgn-guide>p{margin:4px 0;line-height:1.5}
+@media(max-width:680px){
+ html body #ftApp #ftSidebar .ft-nav-link{min-height:42px!important}
+ html body :is(#aiMain,main.wrap,#bookingMain,.ft-content main)>.panel{padding:12px!important;margin-block:0 9px!important}
+ html body :is(#aiMain,main.wrap,#bookingMain,.ft-content main)>.panel h2{font-size:16px!important;line-height:1.3!important}
+ html body :is(#bookingMain,#aiMain,main.wrap) :is(textarea,input[type="search"]){font-size:16px!important}
+ html body #aiMain .ai-header{margin-bottom:10px}
+ html body #aiMain .ai-header h1{font-size:19px;margin:0 0 4px}
+ html body #aiMain .ai-header p{margin:0;font-size:13px}
+}
+</style></head>
 <body>
 <div id="ftApp" class="ft-app">
 <aside class="ft-sidebar" id="ftSidebar" aria-label="Điều hướng chính">
 <a class="ft-brand" href="index.html"><span class="ft-brand-mark">FT</span><span class="ft-brand-copy"><b id="staffName">FAST TRACK SGN</b><small>EXECUTIVE OPERATIONS</small></span></a>
 <nav class="ft-nav">
-<span class="ft-nav-label">WORKSPACE</span>
-
-<span class="ft-nav-label">BOOKING MANAGEMENT</span>
+<span class="ft-nav-label">Vận hành</span>
 <a class="ft-nav-link" href="soan-booking.html"><span class="ft-nav-icon">▤</span>Soạn Booking</a>
 <a class="ft-nav-link" hidden style="display:none!important" data-domestic-manager href="loc-khach-quoc-noi.html"><span class="ft-nav-icon">≡</span><span>Lọc khách quốc nội</span></a>
 <a class="ft-nav-link active" aria-current="page" href="goi-y-phan-hoi.html"><span class="ft-nav-icon">✦</span>Gợi ý phản hồi tin nhắn</a>
 <a class="ft-nav-link" href="ung-don-khach.html"><span class="ft-nav-icon"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="m7 8 1 1 2-2m2 1h5m-10 5 1 1 2-2m2 1h5m-10 5 1 1 2-2m2 1h5"/></svg></span>Danh sách đón khách</a><a class="ft-nav-link" href="don-khach.html"><span class="ft-nav-icon"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4H5a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h13a2 2 0 0 0 2-2v-7"/><path d="m16 5 3 3M9 15l4-1 8-8a2.12 2.12 0 0 0-3-3l-8 8-1 4Z"/></svg></span><span>Làm Danh Sách</span></a>
-<span class="ft-nav-label">PEOPLE & PLANNING</span>
+<span class="ft-nav-label">Nhân sự</span>
 <a class="ft-nav-link" href="xep-lich.html" id="scheduleLink" hidden><span class="ft-nav-icon">▦</span>Xếp lịch</a>
 <a class="ft-nav-link" href="quan-ly-tai-khoan.html" id="adminLink" hidden><span class="ft-nav-icon">⚙</span>Quản lý tài khoản</a>
 <a class="ft-nav-link" href="index.html?settings=pin"><span class="ft-nav-icon">⚿</span>Đổi mã PIN</a>
@@ -47,11 +64,11 @@ label{display:block;font-weight:700;margin:12px 0 6px}textarea{font:inherit;colo
 <div class="ft-main">
 <header class="ft-topbar"><button type="button" class="ft-menu-toggle" id="ftMenuToggle" aria-label="Mở hoặc đóng menu" aria-expanded="false">☰</button><b>Gợi ý phản hồi tin nhắn AI</b></header>
 <main class="ft-content" id="aiMain" hidden>
-<div class="ai-header"><h1>Gợi ý phản hồi tin nhắn</h1><p>Soạn câu trả lời tiếng Anh và bản dịch tiếng Việt theo SOP Fast Track SGN.</p></div>
+<div class="ai-header"><h1>Gợi ý phản hồi tin nhắn</h1><p>Soạn tiếng Anh kèm bản dịch Việt theo SOP SGN.</p></div>
 <section class="panel">
 <label for="customerMessage">Tin nhắn khách gửi</label>
 <textarea id="customerMessage" maxlength="4000" placeholder="Dán tin nhắn của khách vào đây..."></textarea>
-<label for="staffInstruction">Bạn muốn trả lời như thế nào? (không bắt buộc)</label>
+<label for="staffInstruction">Yêu cầu trả lời (tùy chọn)</label>
 <textarea id="staffInstruction" maxlength="1200" placeholder="Ví dụ: Nhờ khách đến điểm H-10 sau khi đã check-in và gửi hành lý."></textarea>
 <div class="row"><span class="tip">Không dán số hộ chiếu, mã đặt chỗ, điện thoại hoặc thông tin nhạy cảm của khách. Hệ thống cố gắng ẩn email và số điện thoại trước khi gọi AI.</span><button class="btn" id="generate" type="button">✦ Tạo phản hồi AI</button></div>
 <div id="status" role="status" aria-live="polite" class="status">Đã sẵn sàng.</div>
@@ -115,4 +132,10 @@ $("copyVietnamese").addEventListener("click",()=>copy("vietnamese"));
 init();
 })();
 </script>
-<script id="domestic-manager-nav">(()=>{async function check(){const links=document.querySelectorAll("[data-domestic-manager]");for(const a of links){a.hidden=true;a.style.setProperty("display","none","important")}try{const st=JSON.parse(localStorage.getItem("fasttrack_staff_pin_session_v1")||"null");if(!st?.token)return;const r=await fetch("https://xyhvgttywjleirsiabve.supabase.co/functions/v1/staff-admin",{method:"POST",headers:{"Content-Type":"application/json","apikey":"sb_publishable_mM4JKOVatzvH8dfNHA92lw_s1Z-OMrP","Authorization":"Bearer "+st.token},body:JSON.stringify({action:"can_manage"})});const v=await r.json();if(r.ok&&v.can_manage){for(const a of links){a.hidden=false;a.style.removeProperty("display")}}}catch{}}check();window.addEventListener("storage",check);window.addEventListener("focus",check)})();</script></body></html>
+<script id="domestic-manager-nav">(()=>{async function check(){const links=document.querySelectorAll("[data-domestic-manager]");for(const a of links){a.hidden=true;a.style.setProperty("display","none","important")}try{const st=JSON.parse(localStorage.getItem("fasttrack_staff_pin_session_v1")||"null");if(!st?.token)return;const r=await fetch("https://xyhvgttywjleirsiabve.supabase.co/functions/v1/staff-admin",{method:"POST",headers:{"Content-Type":"application/json","apikey":"sb_publishable_mM4JKOVatzvH8dfNHA92lw_s1Z-OMrP","Authorization":"Bearer "+st.token},body:JSON.stringify({action:"can_manage"})});const v=await r.json();if(r.ok&&v.can_manage){for(const a of links){a.hidden=false;a.style.removeProperty("display")}}}catch{}}check();window.addEventListener("storage",check);window.addEventListener("focus",check)})();</script><script>
+document.getElementById("aiMain").addEventListener("keydown",e=>{
+ if(e.target.tagName==="TEXTAREA"&&e.key==="Enter"&&(e.metaKey||e.ctrlKey)&&!e.isComposing&&!e.repeat){
+  e.preventDefault();document.getElementById("generate").click();
+ }
+});
+</script></body></html>
