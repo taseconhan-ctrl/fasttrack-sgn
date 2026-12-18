@@ -6,7 +6,7 @@ const navItems={home:'Tổng quan',sale:'Bán hàng',menu:'Thực đơn',shift:'
 const paths={home:'M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z',sale:'M3 8h15v6a6 6 0 0 1-6 6H9a6 6 0 0 1-6-6z M18 9h2a3 3 0 0 1 0 6h-2M7 3v2m4-2v2m4-2v2',menu:'M12 6Q7 3 2 5v15q5-2 10 1 5-3 10-1V5q-5-2-10 1v15',shift:'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M12 6v6l4 2',stock:'M3 7l9-5 9 5v10l-9 5-9-5zM3 7l9 5 9-5M12 12v10M7 5l10 5',stats:'M3 3v18h18M8 17v-5m5 5V6m5 11V9',money:'M2 5h20v14H2zM15 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0M5 12h1m12 0h1',bill:'M5 3h14v18l-3-2-4 2-4-2-3 2zM9 8h6m-6 4h6m-6 4h3',arrow:'M9 5l7 7-7 7'}
 const ico=k=>'<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="'+paths[k]+'"/></svg>'
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))
-const money=n=>Number(n).toLocaleString('vi-VN')+' ₫',day=x=>x.split('-').reverse().join('/'),tm=t=>new Date(t).toLocaleTimeString('vi-VN',{timeZone:'Asia/Ho_Chi_Minh',hour:'2-digit',minute:'2-digit'})
+const money=n=>Number(n).toLocaleString('vi-VN')+' đ',day=x=>x.split('-').reverse().join('/'),tm=t=>new Date(t).toLocaleTimeString('vi-VN',{timeZone:'Asia/Ho_Chi_Minh',hour:'2-digit',minute:'2-digit'})
 const btn=(action,label,cls='',id='')=>'<button type="button" data-action="'+action+'" data-id="'+esc(id)+'" class="'+cls+'">'+label+'</button>'
 const head=(title,sub='',actions='')=>'<div class="cHead"><div><h1>'+title+'</h1><p>'+sub+'</p></div><div class="cActions">'+actions+'</div></div>'
 const box=(title,content,more='')=>'<section class="cBox"><div class="cHead"><h2>'+title+'</h2>'+more+'</div>'+content+'</section>'
@@ -54,7 +54,7 @@ function menu(){
 return head('Thực đơn','Giá bán tại quầy · VND',btn('new','＋ Thêm món','solid'))+box('Món tại quầy',db.menu.length?db.menu.map(i=>line(esc(i.name),esc(i.cat)+' · '+money(i.price),'<div class="cActions">'+btn('toggle',i.off?'Hết món · Bật lại':'Còn bán',i.off?'cDanger':'green',i.id)+btn('edit','Sửa','',i.id)+btn('delete','Xóa','plain cDanger',i.id)+'</div>')).join(''):blank('Chưa có món. Dùng “Thêm món” để nhập thực đơn và giá thực tế của QFB.'))+note('Giá mới áp dụng cho đơn tiếp theo. Đơn đã ghi nhận giữ nguyên giá lúc bán.')
 }
 function edit(item){
-form(item?'Sửa món':'Thêm món','Nhập tên và giá bán thực tế tại quầy.',field('name','Tên món',item?.name)+field('cat','Nhóm món',item?.cat||'Đồ uống')+field('price','Giá bán (₫)',item?.price??'','number'),'Lưu món',v=>{
+form(item?'Sửa món':'Thêm món','Nhập tên và giá bán thực tế tại quầy.',field('name','Tên món',item?.name)+field('cat','Nhóm món',item?.cat||'Đồ uống')+field('price','Giá bán (đ)',item?.price??'','number'),'Lưu món',v=>{
 if(db.menu.some(m=>m.id!==item?.id&&normalized(m.name)===normalized(v.name)))return alert('Tên món đã có. Thêm kích cỡ vào tên nếu là món khác.'),false
 return update(d=>{let x={name:v.name,cat:v.cat,price:+v.price};if(item)Object.assign(d.menu.find(i=>i.id===item.id),x);else d.menu.push({...x,id:uid(),off:false})})
 })
@@ -71,7 +71,7 @@ box('Đơn hiện tại',items.length?items.map(i=>line(esc(i.name),money(i.tota
 function pay(){
 let s=shift(),items=lines(),due=total(items)
 if(!s||!items.length)return
-form('Xác nhận đơn',amount(items)+' món · '+money(due)+' · Chỉ ghi sổ sau khi đã nhận tiền.',select('method','Thanh toán',['Tiền mặt','Chuyển khoản','Thẻ','Khác'])+field('received','Tiền khách đưa (₫)',due,'number')+'<div id="changeDue" class="wide"></div>'+area('Ghi chú đơn'),'Đã nhận '+money(due),v=>{
+form('Xác nhận đơn',amount(items)+' món · '+money(due)+' · Chỉ ghi sổ sau khi đã nhận tiền.',select('method','Thanh toán',['Tiền mặt','Chuyển khoản','Thẻ','Khác'])+field('received','Tiền khách đưa (đ)',due,'number')+'<div id="changeDue" class="wide"></div>'+area('Ghi chú đơn'),'Đã nhận '+money(due),v=>{
 if(v.method==='Tiền mặt'&&+v.received<due)return alert('Tiền khách đưa chưa đủ.'),false
 if(!update(d=>d.orders.unshift({id:uid(),no:d.orders.length+1,day:today(),at:now(),shift:s.id,staff:s.staff,items,total:due,method:v.method,note:v.note,received:v.method==='Tiền mặt'?+v.received:due})))return false
 cart={};toast('Đã ghi đơn · '+money(due))
@@ -81,7 +81,7 @@ f.oninput=()=>{let isCash=f.elements.method.value==='Tiền mặt';amountIn.disa
 }
 function openShift(){
 if(shift())return
-form('Mở ca','Chỉ mở một ca tại một thời điểm trên trình duyệt này.',field('staff','Người trực')+field('name','Tên ca','Ca '+tm(now()))+field('opening','Tiền mặt đầu ca (₫)',0,'number')+area('Ghi chú đầu ca'),'Bắt đầu ca',v=>{
+form('Mở ca','Chỉ mở một ca tại một thời điểm trên trình duyệt này.',field('staff','Người trực')+field('name','Tên ca','Ca '+tm(now()))+field('opening','Tiền mặt đầu ca (đ)',0,'number')+area('Ghi chú đầu ca'),'Bắt đầu ca',v=>{
 if(!update(d=>d.shifts.unshift({id:uid(),day:today(),start:now(),name:v.name,staff:v.staff,opening:+v.opening,begin:v.note})))return false
 toast('Đã mở ca · '+v.staff)
 })
@@ -89,7 +89,7 @@ toast('Đã mở ca · '+v.staff)
 function closeShift(){
 let s=shift();if(!s)return
 if(lines().length)return alert('Còn đơn nháp. Hoàn tất hoặc bỏ đơn nháp ở mục Bán hàng trước khi bàn giao.')
-form('Đóng ca và bàn giao',esc(s.staff)+' · Tiền mặt dự kiến '+money(cash(s)),field('actual','Tiền mặt kiểm đếm (₫)','','number')+field('next','Bàn giao cho','', 'text',false)+'<div class="wide" id="diff"></div>'+area('Việc còn lại, hàng sắp hết, lý do lệch tiền'),'Xác nhận đóng ca',v=>{
+form('Đóng ca và bàn giao',esc(s.staff)+' · Tiền mặt dự kiến '+money(cash(s)),field('actual','Tiền mặt kiểm đếm (đ)','','number')+field('next','Bàn giao cho','', 'text',false)+'<div class="wide" id="diff"></div>'+area('Việc còn lại, hàng sắp hết, lý do lệch tiền'),'Xác nhận đóng ca',v=>{
 if(+v.actual!==cash(s)&&!v.note)return alert('Hãy ghi chú lý do chênh lệch tiền mặt.'),false
 if(!update(d=>Object.assign(d.shifts.find(x=>x.id===s.id),{actual:+v.actual,end:now(),endDay:today(),next:v.next,note:v.note})))return false
 toast('Đã bàn giao · Chúc bạn tan ca vui vẻ!')
@@ -149,17 +149,18 @@ function draw(){
 let c=el('meme');if(!c)return
 let ctx=c.getContext('2d'),img=new Image(),i=moodIndex%4,seq=++version
 el('counter').querySelector('[data-action=picture]').disabled=true
-img.onload=()=>{
+img.onload=async()=>{
+if(document.fonts){try{await Promise.all([650,700].map(w=>document.fonts.load(w+' 42px QfbInter','Quầy QFB Đổi ca Hết giờ ư ơ ệ')))}catch{}}
 if(seq!==version||!c.isConnected)return
 ctx.fillStyle='#103e36';ctx.fillRect(0,0,900,1100)
 let w=img.width/2,h=img.height/2
 ctx.drawImage(img,(i%2)*w+24,Math.floor(i/2)*h+24,w-48,h-48,0,0,900,900)
 ctx.fillStyle='#103e36';ctx.fillRect(0,805,900,295)
-ctx.fillStyle='#ffdd91';ctx.font='bold 29px Arial';ctx.textAlign='center';ctx.fillText('QFB   ✦   '+moods[moodIndex][0].toUpperCase(),450,852,825)
+ctx.fillStyle='#ffdd91';ctx.font='650 29px QfbInter, sans-serif';ctx.textAlign='center';ctx.fillText('QFB   ✦   '+moods[moodIndex][0].toUpperCase(),450,852,825)
 function wrap(t,y,size,col){
 let lines
-do{ctx.font='900 '+size+'px Arial';lines=[''];for(let word of t.trim().split(/\s+/)){let j=lines.length-1,s=(lines[j]+' '+word).trim();if(ctx.measureText(s).width>825&&lines[j])lines.push(word);else lines[j]=s}size-=2}while(lines.length>2&&size>22)
-ctx.fillStyle=col;lines.forEach((s,j)=>ctx.fillText(s,450,y+(j-(lines.length-1)/2)*(size+6),825))
+do{ctx.font='700 '+size+'px QfbInter, sans-serif';lines=[''];for(let word of t.trim().split(/\s+/)){let j=lines.length-1,s=(lines[j]+' '+word).trim();if(ctx.measureText(s).width>825&&lines[j])lines.push(word);else lines[j]=s}size-=2}while(lines.length>2&&size>22)
+ctx.fillStyle=col;lines.forEach((s,j)=>ctx.fillText(s,450,y+(j-(lines.length-1)/2)*(size+12),825))
 }
 wrap(el('setup').value,920,42,'#ffffff');wrap(el('punch').value,1030,48,'#ffdf9c')
 root.querySelector('[data-action=picture]').disabled=false

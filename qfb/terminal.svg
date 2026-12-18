@@ -20,7 +20,7 @@
 <path fill="url(#cup)" d="M8 78q62 9 132 0l-11 111q-56 10-110 0z"/>
 <path fill="#ffefce" d="M10 12h128l7 16H3Z"/><rect x="-3" y="26" width="154" height="17" rx="5" fill="#fff5db"/>
 <path stroke="#cba275" stroke-width="4" d="M6 45h136"/>
-<text x="74" y="146" text-anchor="middle" fill="#fff5d8" font-family="Arial,sans-serif" font-weight="900" font-size="35" letter-spacing="-1">QFB</text>
+<text x="74" y="146" text-anchor="middle" fill="#fff5d8" font-family="Arial,sans-serif" font-weight="700" font-size="34" letter-spacing="1">QFB</text>
 <path d="M48 158h52" stroke="#e1b477" stroke-width="2"/>
 </g>
 <ellipse cx="444" cy="248" rx="125" ry="28" fill="#d2bc98"/><ellipse cx="444" cy="242" rx="126" ry="26" fill="#fff2d3"/><ellipse cx="444" cy="244" rx="100" ry="16" fill="#d8b585"/>
