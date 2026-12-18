@@ -445,7 +445,7 @@ html body .sgn-guide>p{margin:4px 0;line-height:1.5}
 </div><div id="message" role="status"></div>
 <div class="summary"><div class="stat"><b id="total">0</b><span>Tổng booking</span></div><div class="stat"><b id="pending">0</b><span>Chưa nhận</span></div><div class="stat"><b id="working">0</b><span>Đang đón</span></div><div class="stat"><b id="done">0</b><span>Đã hoàn tất</span></div></div>
 </div></details></section>
-<section class="panel" id="pickupExtraPanel"><details><summary>＋ Thêm booking phát sinh</summary><form id="pickupExtraForm" style="padding:8px 0"><div class="extra-fields"><label>Agency<input name="agency" type="text" required autocomplete="off"></label><label>Flight<input name="flight" type="text" required autocomplete="off"></label><label>Tên khách<input name="guest_name" type="text" required autocomplete="off"></label><label>Ngày bay<input name="service_date" type="date" required autocomplete="off"></label><label>Giờ bay<input name="service_time" type="time" autocomplete="off"></label><label>Mã order<input name="order_id" type="text" autocomplete="off"></label><label>Loại dịch vụ<select name="service_type"><option>Arrival</option><option>Arrival FULL</option><option value="Departure Kci">Departure</option><option>Departure FULL</option><option value="Departure Cao cấp">Tiễn cao cấp</option></select></label></div><button type="submit" id="pickupExtraSave">Thêm vào danh sách</button><div id="pickupExtraResult" aria-live="polite"></div></form></details></section></div><section id="shiftPanel" hidden><div class="shift-bar"><label for="shiftChoice">Ca làm việc</label><select id="shiftChoice" aria-label="Chọn ca làm việc"><option value="">Tất cả giờ trong ngày</option></select><strong id="shiftCount" aria-live="polite"></strong></div><div id="shiftRule">Tiễn LINKCARE, URBOX, VIETTEL tính trước giờ bay 2 giờ.</div><div style="color:#087549;font:600 12px/1.4 system-ui;margin-top:3px">✓ Đã nhận và nhắn · Lưu riêng trên trình duyệt này</div></section><details id="pickupUnassignedAlert" hidden style="margin:6px 0;padding:8px;border:1px solid #d97706;border-radius:6px;background:#fff7ed;color:#9a3412"><summary id="pickupUnassignedTitle" style="cursor:pointer;font-weight:700"></summary><div id="pickupUnassignedList" style="max-height:180px;overflow:auto"></div></details><div id="cards" class="cards"></div>
+<section class="panel" id="pickupExtraPanel"><details><summary>＋ Thêm booking phát sinh</summary><form id="pickupExtraForm" style="padding:8px 0"><div class="extra-fields"><label>Agency<input name="agency" type="text" required autocomplete="off"></label><label>Flight<input name="flight" type="text" required autocomplete="off"></label><label>Tên khách<input name="guest_name" type="text" required autocomplete="off"></label><label>Ngày bay<input name="service_date" type="date" required autocomplete="off"></label><label>Giờ bay<input name="service_time" type="time" autocomplete="off"></label><label>Mã order<input name="order_id" type="text" autocomplete="off"></label><label>Loại dịch vụ<select name="service_type"><option>Arrival</option><option>Arrival FULL</option><option value="Departure Kci">Departure</option><option>Departure FULL</option><option value="Departure Cao cấp">Tiễn cao cấp</option></select></label></div><button type="submit" id="pickupExtraSave">Thêm vào danh sách</button><div id="pickupExtraResult" aria-live="polite"></div></form></details></section></div><div id="markSync" role="status"></div><section id="shiftPanel" hidden><div class="shift-bar"><label for="shiftChoice">Ca làm việc</label><select id="shiftChoice" aria-label="Chọn ca làm việc"><option value="">Tất cả giờ trong ngày</option></select><strong id="shiftCount" aria-live="polite"></strong></div><div id="shiftRule">Tiễn LINKCARE, URBOX, VIETTEL tính trước giờ bay 2 giờ.</div><div style="color:#087549;font:600 12px/1.4 system-ui;margin-top:3px">✓ Đã nhận và nhắn · Đồng bộ theo tài khoản. Dấu tích không thay đổi NV phụ trách trên Taseco. ↗ Đã mở liên hệ, chưa xác nhận gửi.</div></section><details id="pickupUnassignedAlert" hidden style="margin:6px 0;padding:8px;border:1px solid #d97706;border-radius:6px;background:#fff7ed;color:#9a3412"><summary id="pickupUnassignedTitle" style="cursor:pointer;font-weight:700"></summary><div id="pickupUnassignedList" style="max-height:180px;overflow:auto"></div></details><div id="cards" class="cards"></div>
 </div>
 </div>
 </div>
@@ -556,31 +556,99 @@ function acceptedKey(b){
  const order=String(b.order_id||"").trim().toUpperCase();
  return owner&&b.service_date&&(order||b.id)?"sgn.accepted.v1:"+JSON.stringify([owner,b.service_date,order||b.id,isArrivalBooking(b)]):"";
 }
+const personalMarks=new Map(),pendingMarks=new Set(),usedActions=new Set();
+let marksEpoch=0,marksRead=false,marksScope="";
 function isAccepted(b){
- const key=acceptedKey(b);
- try{return !!key&&localStorage.getItem(key)==="1"}catch{return false}
+ if(personalMarks.has(b.id))return personalMarks.get(b.id);
+ try{return localStorage.getItem(acceptedKey(b))==="1"}catch{return false}
 }
+function cacheMark(b,value){
+ personalMarks.set(b.id,value);
+ try{if(value)localStorage.setItem(acceptedKey(b),"1");else localStorage.removeItem(acceptedKey(b))}catch{}
+}
+async function marksRequest(payload){
+ const r=await fetch(URL+"/functions/v1/sgn-personal-marks",{method:"POST",headers:{"Content-Type":"application/json",apikey:KEY,Authorization:"Bearer "+token},body:JSON.stringify(payload),cache:"no-store"});
+ const d=await r.json();if(!r.ok||!d.ok)throw Error("sync");return d.ids;
+}
+async function syncMarks(force=false){
+ if(!shiftView||!profile||!bookings.length)return;
+ const day=$("dateFilter").value||sgnToday(),scope=day+"|"+selectedShift;
+ if(marksRead||pendingMarks.size||(!force&&scope===marksScope))return;
+ marksRead=true;marksScope=scope;
+ const epoch=marksEpoch;
+ const rows=bookings.filter(b=>isListBooking(b)&&inPickupShift(b,day)&&/^[a-f0-9-]{36}$/i.test(b.id));
+ let changed=false;
+ try{
+  for(let i=0;i<rows.length;i+=140){
+   const batch=rows.slice(i,i+140);
+   const legacy=batch.filter(b=>!personalMarks.has(b.id)&&isAccepted(b)).map(b=>b.id);
+   const ids=new Set(await marksRequest({action:"read",ids:batch.map(b=>b.id),legacy}));
+   if(epoch!==marksEpoch||!profile)return;
+   for(const b of batch){
+    const value=ids.has(b.id);
+    if(isAccepted(b)!==value)changed=true;
+    cacheMark(b,value);
+   }
+  }
+  $("markSync").textContent="";
+ }catch{$("markSync").textContent="Chưa đồng bộ dấu tích · Nhấn ↻ để thử lại"}
+ finally{
+  marksRead=false;
+  if(profile&&changed)render();
+  if(profile&&scope!==($("dateFilter").value||sgnToday())+"|"+selectedShift)syncMarks();
+ }
+}
+function staffWarning(b,action){
+ if(!shiftView)return true;
+ if(b.source_conflict&&!confirm("Đơn "+b.order_id+" có dữ liệu chưa khớp. Vẫn "+action+"?"))return false;
+ if(noAssignedStaff(b))return true;
+ const clean=s=>serviceKey(s).replace(/đ/g,"d").replace(/^sgn\s*[-–—]?\s*/,"").replace(/\d{8,}/g,"").replace(/\s+/g,"");
+ const name=clean(pickupStaffLabel(b.responsible_staff));
+ if(name&&[profile.full_name,pickupStaffLabel(profile.full_name),profile.username].some(v=>v&&clean(v)===name))return true;
+ return confirm("Đơn "+b.order_id+" đã có "+b.responsible_staff+" phụ trách. Kiểm tra để tránh nhận hoặc nhắn trùng. Vẫn "+action+"?");
+}
+function actionKey(b,k){return b.id+"|"+k}
+function actionDone(b,k){return usedActions.has(actionKey(b,k))}
+function rememberAction(b,k,button){
+ if(!shiftView)return;
+ usedActions.add(actionKey(b,k));button.classList.add("action-used");
+ button.title=k.startsWith("open-")?"Đã mở liên hệ, chưa xác nhận gửi":"Đã sao chép";
+}
+$("cards").addEventListener("click",e=>{
+ const a=e.target.closest("a.sgn-order-link");if(!shiftView||!a)return;
+ const b=bookings.find(x=>String(x.id)===a.closest("tr").dataset.rowId);
+ if(!b||!staffWarning(b,"mở Taseco"))e.preventDefault();
+});
 function acceptedButton(b){
- const label="Đã nhận và nhắn · "+esc(b.order_id||b.flight||"");
+ const label="Tôi đã nhận và nhắn · "+esc(b.order_id||b.flight||"");
  return '<button data-accepted type="button" role="checkbox" aria-checked="'+isAccepted(b)+'" aria-label="'+label+'" title="'+label+'">✓</button>';
 }
-$("cards").addEventListener("click",event=>{
+$("cards").addEventListener("click",async event=>{
  const btn=event.target.closest("button[data-accepted]");
  if(!btn)return;
  const b=bookings.find(x=>String(x.id)===btn.closest("tr").dataset.rowId);
- const key=b&&acceptedKey(b);
- if(!key)return say("Thiếu thông tin để lưu dấu tích.");
- const checked=btn.getAttribute("aria-checked")!=="true";
+ if(!b||pendingMarks.has(b.id))return;
+ const checked=!isAccepted(b);
+ if(checked&&!staffWarning(b,"đánh dấu đã nhận và nhắn"))return;
+ pendingMarks.add(b.id);marksEpoch++;btn.disabled=true;
  try{
-  if(checked)localStorage.setItem(key,"1");else localStorage.removeItem(key);
- }catch{return say("Không lưu được dấu tích trên trình duyệt này.")}
- btn.setAttribute("aria-checked",String(checked));
- if(acceptedOnly)render();
- say((checked?"Đã nhận và nhắn · ":"Đã bỏ tích · ")+b.order_id);
+  await marksRequest({action:"set",ids:[b.id],checked});
+  cacheMark(b,checked);
+  $("markSync").textContent="";
+  if(acceptedOnly)render();
+  else {
+   for(const row of $("cards").querySelectorAll("tr[data-row-id]"))if(row.dataset.rowId===String(b.id)){
+    row.querySelector("[data-accepted]")?.setAttribute("aria-checked",String(checked));
+    row.classList.toggle("marked-done",checked);
+   }
+  }
+ }catch{$("markSync").textContent="Chưa lưu được dấu tích "+b.order_id+" · Thử lại"}
+ finally{pendingMarks.delete(b.id);btn.disabled=false;marksEpoch++;syncMarks()}
 });
 window.addEventListener("storage",e=>{
- if(shiftView&&profile&&e.key?.startsWith("sgn.accepted.v1:"))render();
+ if(shiftView&&profile&&e.key?.startsWith("sgn.accepted.v1:"))syncMarks(true);
 });
+document.addEventListener("visibilitychange",()=>{if(shiftView&&!document.hidden&&profile)syncMarks(true)});
 function acceptedNumber(b,c){
  if(!sameContact(b,c))return "";
  for(const value of [c.phone,c.zalo]){
@@ -642,13 +710,27 @@ let quickMode=shiftView&&smallScreen.matches;
 function quickRow(b,color){
  const order=esc(b.order_id||"—");
  const agency=pickupCompose(b,null,"agency",null);
- const info=[b.flight,agency,serviceLabel(b),pickupStaffLabel(b.responsible_staff)].filter(Boolean).map(esc).join(" · ");
+ const arrival=isArrivalBooking(b),free=noAssignedStaff(b);
+ const flight=String(b.flight||"").trim(),bad=!flight||/^\d+$/.test(flight);
+ const type=String(serviceLabel(b)||"").replace(/^(arrival|departure|tiễn)\s*/i,"");
+ const info='<span class="leg '+(arrival?"arr":"dep")+'">'+(arrival?"↘ Đón":"↗ Tiễn")+(type?" "+esc(type):"")+'</span> <b class="'+(bad?"check-flight":"")+'">'+esc(flight||"—")+(bad?" · Kiểm tra mã hãng":"")+'</b> · '+esc(agency)+' · <span class="'+(free?"free-staff":"owner-staff")+'">'+(free?"Chưa có NV":"NV "+esc(pickupStaffLabel(b.responsible_staff)))+'</span>';
  const link='<div class="quick-order"><a class="sgn-order-link" hidden target="_blank" rel="noopener noreferrer" aria-label="Mở Taseco đơn '+order+'"><span>Taseco ↗</span><b>'+order+'</b></a><span class="plain-order">'+order+'<small>Chưa có link</small></span></div>';
- return '<tr data-row-id="'+esc(b.id)+'" class="quick-'+color+'"><td><article>'+
+ return '<tr data-row-id="'+esc(b.id)+'" class="quick-'+color+(isAccepted(b)?" marked-done":"")+'"><td><article>'+
  '<div class="quick-head">'+link+'<strong><time>'+esc(timeText(b.service_time)||"—")+'</time> '+esc(b.guest_name||"—")+'</strong>'+acceptedButton(b)+'</div>'+
  '<div class="quick-meta">'+info+shiftTimeNote(b)+'</div>'+
  '<div class="quick-actions">'+pickupCopyButtons(b)+'<div class="sgn-contact">—</div></div>'+
  '</article></td></tr>';
+}
+function bindCompactScroll(wrap){
+ const app=$("app");app.classList.remove("shift-scrolled");
+ if(!quickMode||!wrap)return;
+ let last=0;
+ wrap.addEventListener("scroll",()=>{
+  const y=wrap.scrollTop;
+  if(y<20||y<last-8)app.classList.remove("shift-scrolled");
+  else if(y>100&&y>last+8&&wrap.scrollHeight-wrap.clientHeight-y>130)app.classList.add("shift-scrolled");
+  if(Math.abs(y-last)>8)last=y;
+ },{passive:true});
 }
 function setupQuickMode(){
  const panel=$("shiftPanel"),bar=panel.querySelector(".shift-bar"),toggle=document.createElement("button");
@@ -1016,7 +1098,7 @@ function pickupCopyButtons(b){
   if(fields.f1)keys.push("f1");
   if(fields.f2)keys.push("f2");
  }
- return '<div class="sgn-copy">'+keys.map(k=>'<button type="button" data-copy-field="'+k+'" aria-label="Copy '+copyLabels[k]+' · '+esc(b.order_id)+'">'+copyLabels[k]+'</button>').join("")+'</div>';
+ return '<div class="sgn-copy">'+keys.map(k=>'<button type="button" data-copy-field="'+k+'" class="'+(shiftView&&actionDone(b,k)?"action-used":"")+'" aria-label="Copy '+copyLabels[k]+' · '+esc(b.order_id)+'">'+copyLabels[k]+'</button>').join("")+'</div>';
 }
 $("cards").addEventListener("click",async e=>{
  const button=e.target.closest("button[data-copy-field]");
@@ -1028,7 +1110,7 @@ $("cards").addEventListener("click",async e=>{
  try{
   const value=copyFields(b)[k];
   if(!value)return say("Thiếu dữ liệu cho mẫu này.");
-  await navigator.clipboard.writeText(value);
+  await navigator.clipboard.writeText(value);rememberAction(b,k,button);
   button.textContent="✓";
   clearTimeout(button.copyTimer);
   button.copyTimer=setTimeout(()=>button.textContent=copyLabels[k],1100);
@@ -1057,7 +1139,7 @@ function paintContact(row,b,c){
   for(const [kind,field,title] of [["wa","phone","WhatsApp"],["zalo","zalo","Zalo"],["mail","email","Gmail"]]){
    if(!c[field]&&!(kind==="zalo"&&importantAgency(b)&&c.phone))continue;
    const btn=document.createElement("button");
-   btn.type="button";btn.dataset.contact=kind;btn.textContent=(c.marks?.[kind]==="sent"?"✓ ":c.marks?.[kind]?"! ":"")+title;
+   btn.type="button";btn.dataset.contact=kind;if(shiftView&&actionDone(b,"open-"+kind)){btn.classList.add("action-used");btn.title="Đã mở liên hệ, chưa xác nhận gửi"}btn.textContent=(c.marks?.[kind]==="sent"?"✓ ":c.marks?.[kind]?"! ":"")+title;
    btn.setAttribute("aria-label",(kind==="zalo"?"Mở ":"Soạn ")+title+" · "+b.order_id);
    box.append(btn);
   }
@@ -1143,6 +1225,7 @@ $("cards").addEventListener("click",async event=>{
  if(!button||button.disabled)return;
  const id=button.closest("tr").dataset.rowId;
  const b=bookings.find(x=>String(x.id)===id);
+ if(!b||!staffWarning(b,"mở liên hệ"))return;
  const tab=window.open("about:blank","_blank");
  if(tab)tab.opener=null;
  button.disabled=true;
@@ -1157,6 +1240,7 @@ $("cards").addEventListener("click",async event=>{
    href="https://zalo.me/"+number.replace(/^84(?=[35789]\d{8}$)/,"0");
   }else href=pickupCompose(b,c,button.dataset.contact,profile);
   if(tab&&!tab.closed)tab.location.replace(href);else window.location.assign(href);
+  rememberAction(b,"open-"+button.dataset.contact,button);
  }catch(error){tab?.close();alert(error.message||"Không thể mở bản nháp.")}
  finally{button.disabled=false}
 });
@@ -1191,6 +1275,7 @@ new ResizeObserver(([entry]) => {
   }
 }).observe(pickupCards);
 function pickupFitFrame(){const frame=$("cards").querySelector(".table-scale"),table=frame?.querySelector("table");if(!table)return;table.style.setProperty("--pickup-viewport-width",frame.parentElement.clientWidth+"px");const rect=table.getBoundingClientRect();if(!rect.width||!rect.height)return;frame.style.setProperty("--pickup-frame-width",Math.ceil(rect.width)+"px");frame.style.setProperty("--pickup-frame-height",Math.ceil(rect.height)+2+"px");}function pickupMainTab(list,accepted=false){
+ if(shiftView)$("app").classList.remove("shift-scrolled");
  if(list&&acceptedOnly!==accepted){
   if(acceptedOnly)acceptedDirection=pickupDirection;else listDirection=pickupDirection;
   acceptedOnly=accepted;pickupDirection=accepted?acceptedDirection:listDirection;
@@ -1256,7 +1341,7 @@ function pickupGuestCount(b){
 }
 function pickupGuestTotal(list){
  const total=list.reduce((sum,b)=>sum+pickupGuestCount(b),0);
- if(shiftView){$("shiftCount").textContent=list.length+" đơn · "+total+" khách";return}
+ if(shiftView){$("shiftCount").innerHTML=list.length+" đơn · "+total+" khách<br><b>"+list.filter(noAssignedStaff).length+" chưa nhận</b>";return}
  const line=document.createElement("div");
  line.className="pickup-guest-total";
  line.innerHTML="Tổng lượng khách <strong>"+total.toLocaleString("vi-VN")+"</strong>";
@@ -1341,9 +1426,9 @@ function pickupExportButton(list){const b=document.createElement("button");b.typ
  bar.append(b);
  $("cards").prepend(bar);
 }
-function pickupSort(rows){if(shiftView&&selectedShift){const day=$("dateFilter").value;return [...rows].sort((a,b)=>shiftMinutes(a,day)-shiftMinutes(b,day)||String(a.flight).localeCompare(String(b.flight))||String(a.order_id).localeCompare(String(b.order_id)))}const time=b=>{const m=String(b.service_time||"").trim().match(/^(\d{1,2}):(\d{2})/);return m&&+m[1]<24&&+m[2]<60?+m[1]*60+ +m[2]:1440};const flight=b=>String(b.flight||"").toUpperCase().replace(/\s+/g,"")||String(b.id);const group=b=>JSON.stringify([b.service_date,flight(b)]);const mins=new Map();for(const b of rows)mins.set(group(b),Math.min(mins.get(group(b))??1440,time(b)));return [...rows].sort((a,b)=>String(a.service_date||"").localeCompare(String(b.service_date||""))||mins.get(group(a))-mins.get(group(b))||flight(a).localeCompare(flight(b))||time(a)-time(b)||String(a.order_id||"").localeCompare(String(b.order_id||"")))} let pickupAlertShown=false;function pickupAlertToast(count){if(pickupAlertShown||!count)return;pickupAlertShown=true;const t=document.createElement("aside");t.id="pickupAlertToast";t.setAttribute("role","status");t.style.cssText="position:fixed;top:60px;right:12px;width:min(310px,calc(100vw - 24px));z-index:9999;background:#fff7ed;color:#9a3412;border:1px solid #fdba74;border-radius:8px;padding:12px;box-shadow:0 4px 18px #0002;font-size:13px";const title=document.createElement("strong");title.textContent="⚠ "+count+" booking chưa có NV nhận việc";const msg=document.createElement("div");msg.textContent="Còn dưới 12 tiếng trước giờ bay";const view=document.createElement("button");view.type="button";view.textContent="Xem danh sách";view.onclick=()=>{const p=$("pickupUnassignedAlert");p.open=true;p.scrollIntoView({block:"nearest"});t.remove()};const close=document.createElement("button");close.type="button";close.textContent="×";close.setAttribute("aria-label","Đóng cảnh báo");close.style.cssText="float:right;min-width:24px";close.onclick=()=>t.remove();t.append(close,title,msg,view);document.body.append(t);setTimeout(()=>t.remove(),12000);}function pickupUnassignedAlerts(){const panel=$("pickupUnassignedAlert");const now=Date.now();const rows=(shiftView?filtered():bookings).filter(b=>{if(!isArrivalBooking(b)||["Đã đón","Không gặp khách"].includes(b.status))return false;if(!noAssignedStaff(b))return false;const t=timeText(b.service_time);if(!/^\d{4}-\d{2}-\d{2}$/.test(String(b.service_date))||!/^([01]\d|2[0-3]):[0-5]\d$/.test(t))return false;const ms=Date.parse(b.service_date+"T"+t+":00+07:00")-now;return ms>=0&&ms<43200000;});panel.hidden=!rows.length;pickupAlertToast(rows.length);$("pickupUnassignedTitle").textContent="⚠ "+rows.length+" booking còn dưới 12 giờ chưa có NV nhận việc";$("pickupUnassignedList").innerHTML=pickupSort(rows).map(b=>'<div style="padding:5px 0;border-top:1px solid #fed7aa">'+esc(b.order_id||"—")+' · '+esc(b.flight||"—")+' · '+esc(b.service_date)+" "+esc(timeText(b.service_time))+' · '+esc(b.agency||"—")+'</div>').join("");}function render(){readCopyHistory();pickupUnassignedAlerts();pickupLoadLayout();const previousScroll=$("cards").querySelector(".tablewrap")?.scrollLeft||0;const previousScrollTop=$("cards").querySelector(".tablewrap")?.scrollTop||0;const list=pickupSort(filtered().filter(b=>[...pickupColumnFilters].every(([k,v])=>pickupFilterValue(b,k).toLowerCase().includes(v))));if(shiftView)$("shiftCount").textContent=list.length+" đơn";$("total").textContent=list.length;$("pending").textContent=list.filter(b=>["Chưa phân công","Đã phân công"].includes(b.status)).length;$("working").textContent=list.filter(b=>b.status==="Đang đón").length;$("done").textContent=list.filter(b=>["Đã đón","Không gặp khách"].includes(b.status)).length;
+function pickupSort(rows){if(shiftView&&selectedShift){const day=$("dateFilter").value;return [...rows].sort((a,b)=>shiftMinutes(a,day)-shiftMinutes(b,day)||String(a.flight).localeCompare(String(b.flight))||String(a.order_id).localeCompare(String(b.order_id)))}const time=b=>{const m=String(b.service_time||"").trim().match(/^(\d{1,2}):(\d{2})/);return m&&+m[1]<24&&+m[2]<60?+m[1]*60+ +m[2]:1440};const flight=b=>String(b.flight||"").toUpperCase().replace(/\s+/g,"")||String(b.id);const group=b=>JSON.stringify([b.service_date,flight(b)]);const mins=new Map();for(const b of rows)mins.set(group(b),Math.min(mins.get(group(b))??1440,time(b)));return [...rows].sort((a,b)=>String(a.service_date||"").localeCompare(String(b.service_date||""))||mins.get(group(a))-mins.get(group(b))||flight(a).localeCompare(flight(b))||time(a)-time(b)||String(a.order_id||"").localeCompare(String(b.order_id||"")))} let pickupAlertShown=false;function pickupAlertToast(count){if(pickupAlertShown||!count)return;pickupAlertShown=true;const t=document.createElement("aside");t.id="pickupAlertToast";t.setAttribute("role","status");t.style.cssText="position:fixed;top:60px;right:12px;width:min(310px,calc(100vw - 24px));z-index:9999;background:#fff7ed;color:#9a3412;border:1px solid #fdba74;border-radius:8px;padding:12px;box-shadow:0 4px 18px #0002;font-size:13px";const title=document.createElement("strong");title.textContent="⚠ "+count+" booking chưa có NV nhận việc";const msg=document.createElement("div");msg.textContent="Còn dưới 12 tiếng trước giờ bay";const view=document.createElement("button");view.type="button";view.textContent="Xem danh sách";view.onclick=()=>{const p=$("pickupUnassignedAlert");p.open=true;p.scrollIntoView({block:"nearest"});t.remove()};const close=document.createElement("button");close.type="button";close.textContent="×";close.setAttribute("aria-label","Đóng cảnh báo");close.style.cssText="float:right;min-width:24px";close.onclick=()=>t.remove();t.append(close,title,msg,view);document.body.append(t);setTimeout(()=>t.remove(),12000);}function pickupUnassignedAlerts(){const panel=$("pickupUnassignedAlert");const now=Date.now();const rows=(shiftView?filtered():bookings).filter(b=>{if(!isArrivalBooking(b)||["Đã đón","Không gặp khách"].includes(b.status))return false;if(!noAssignedStaff(b))return false;const t=timeText(b.service_time);if(!/^\d{4}-\d{2}-\d{2}$/.test(String(b.service_date))||!/^([01]\d|2[0-3]):[0-5]\d$/.test(t))return false;const ms=Date.parse(b.service_date+"T"+t+":00+07:00")-now;return ms>=0&&ms<43200000;});panel.hidden=!rows.length;pickupAlertToast(rows.length);$("pickupUnassignedTitle").textContent="⚠ "+rows.length+" booking còn dưới 12 giờ chưa có NV nhận việc";$("pickupUnassignedList").innerHTML=pickupSort(rows).map(b=>'<div style="padding:5px 0;border-top:1px solid #fed7aa">'+esc(b.order_id||"—")+' · '+esc(b.flight||"—")+' · '+esc(b.service_date)+" "+esc(timeText(b.service_time))+' · '+esc(b.agency||"—")+'</div>').join("");}function render(){readCopyHistory();pickupUnassignedAlerts();pickupLoadLayout();const previousScroll=$("cards").querySelector(".tablewrap")?.scrollLeft||0;const previousScrollTop=$("cards").querySelector(".tablewrap")?.scrollTop||0;const list=pickupSort(filtered().filter(b=>[...pickupColumnFilters].every(([k,v])=>pickupFilterValue(b,k).toLowerCase().includes(v))));if(shiftView&&!acceptedOnly)list.sort((a,b)=>Number(noAssignedStaff(b))-Number(noAssignedStaff(a)));$("total").textContent=list.length;$("pending").textContent=list.filter(b=>["Chưa phân công","Đã phân công"].includes(b.status)).length;$("working").textContent=list.filter(b=>b.status==="Đang đón").length;$("done").textContent=list.filter(b=>["Đã đón","Không gặp khách"].includes(b.status)).length;
 
-$("cards").innerHTML=list.length?(quickMode?'<div class="tablewrap quick-list"><table class="quick-table"><tbody>':'<div class="tablewrap"><div class="table-scale"><table class="worktable"><colgroup><col style="width:110px"><col style="width:72px"><col style="width:96px"><col style="width:82px"><col style="width:210px"><col style="width:80px"><col style="width:190px"><col style="width:110px"><col style="width:150px"><col style="width:58px"><col data-duty-hidden style="width:200px"><col style="width:112px"><col style="width:145px"><col style="width:150px">'+(shiftView?'<col style="width:88px">':'')+'</colgroup><thead><tr><th>Agency</th><th>Ống/Bãi</th><th>ETA</th><th>Flight</th><th>Họ tên khách</th><th>Giờ</th><th>Loại dịch vụ</th><th>Order</th><th>NV phụ trách</th><th>Ảnh</th><th data-duty-hidden>NS trực</th><th>Ngày</th><th>Liên hệ</th><th>Copy</th>'+(shiftView?'<th>Trạng thái</th>':'')+'</tr></thead><tbody>')+list.map(b=>{const status=b.status||"Chưa phân công",mine=b.pickup_staff===profile.full_name;let buttons="";if(b.source_conflict&&roleCanManage())buttons+='<button class="secondary" data-resolve-source="'+b.id+'">Rà soát</button>';if(status==="Đang đón"&&mine){buttons+='<button data-finish="'+b.id+'" data-status="Đã đón">Đã gặp</button><button class="danger" data-finish="'+b.id+'" data-status="Không gặp khách">Không gặp</button>'}const badge=status==="Đã đón"?"good":status==="Đang đón"?"warn":status==="Không gặp khách"?"bad":"";const agencyKey=String(b.agency||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/đ/gi,"d").toUpperCase();const typeKey=String(serviceLabel(b)||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toUpperCase();const rowColor=b.is_extra_booking===true?"extra":/NGOAI\s*GIAO/.test(agencyKey)?"diplomatic":/URBOX|TO QUA|TO HOA/.test(agencyKey)?"urbox":/LINKCARE/.test(agencyKey)?"linkcare":/FOCUS/.test(agencyKey)?"focus":/\b(FULL|VIP|BUSINESS)\b|THUONG\s*GIA/.test(typeKey)?"full":"";if(quickMode)return quickRow(b,rowColor);return '<tr data-row-id="'+esc(b.id)+'" class="'+(rowColor?"pickup-color-"+rowColor:"")+(status==="Đã đón"?" pickup-completed":"")+'"><td data-label="Agency">'+esc(pickupAgencyLabel(b.agency))+'</td><td data-label="Ống/Bãi"><input type="text" class="gate-input" data-ps="'+(String(b.parking_gate||"").trim().toUpperCase()==="PS")+'" data-gate="'+esc(b.id)+'" value="'+esc(b.parking_gate||"")+'" aria-label="Ống/Bãi" placeholder="—" autocomplete="off"></td><td class="eta-cell" data-label="ETA"><input class="eta-input" type="text" inputmode="numeric" maxlength="5" placeholder="HH:MM" pattern="[0-2][0-9]:[0-5][0-9]" value="'+esc(timeText(b.estimated_arrival_time||""))+'" data-eta="'+b.id+'" aria-label="ETA giờ phút" title="Nhập giờ dự kiến đáp (HH:MM)"></td><td data-label="Flight"><input type="text" class="pickup-flight-input" data-flight-edit="'+esc(b.id)+'" value="'+esc(b.flight||"")+'" aria-label="Chuyến bay" autocomplete="off" autocapitalize="characters" spellcheck="false"></td><td class="guest-cell" data-label="Họ tên khách">'+esc(b.guest_name||"Chưa có tên")+'</td><td data-label="Giờ"><input type="text" inputmode="numeric" maxlength="5" placeholder="HH:MM" pattern="[0-2][0-9]:[0-5][0-9]" class="pickup-time-input" data-service-time="'+esc(b.id)+'" value="'+esc(timeText(b.service_time||""))+'" aria-label="Giờ bay"></td><td data-label="Loại dịch vụ">'+esc(serviceLabel(b)||"—")+shiftTimeNote(b)+'</td><td data-label="Order"><span class="sgn-order">'+esc(b.order_id||"—")+'<a class="sgn-order-link" hidden target="_blank" rel="noopener noreferrer" title="Mở Taseco" aria-label="Mở Taseco '+esc(b.order_id)+'"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12 12 4M4 4h8v8"/></svg></a></span></td><td data-label="NV phụ trách">'+esc(pickupStaffLabel(b.responsible_staff)||"Chưa phân công")+'</td><td class="photo-cell" data-label="Ảnh"><button type="button" class="photo-mini" title="Chụp / thêm / xem ảnh booking" data-evidence="'+b.id+'" aria-label="Thêm ảnh">📷</button></td><td data-label="NS trực">'+esc(pickupStaffLabel(b.pickup_staff)||"—")+'</td><td data-label="Ngày">'+esc(b.service_date||"—")+'</td><td data-label="Liên hệ"><div class="sgn-contact">—</div></td><td data-label="Copy">'+pickupCopyButtons(b)+'</td>'+(shiftView?'<td data-label="Trạng thái">'+acceptedButton(b)+'</td>':'')+'</tr>'}).join("")+'</tbody></table></div>'+(quickMode?'':'</div>'):'<div class="empty">Không có booking phù hợp với bộ lọc.</div>';const wrap=$("cards").querySelector(".tablewrap");if(wrap){wrap.scrollLeft=previousScroll;wrap.scrollTop=previousScrollTop;}const table=$("cards").querySelector(".worktable");if(table){pickupArrange(table);pickupBindMove(table)}applySheetWidths();if(table)pickupSheetUI(table);pickupGuestTotal(list);pickupExportButton(list);pickupContacts();pickupDateTabs();pickupFitFrame();if(wrap){wrap.scrollLeft=previousScroll;wrap.scrollTop=previousScrollTop;requestAnimationFrame(()=>{if(!wrap.isConnected)return;pickupFitFrame();wrap.scrollLeft=previousScroll;wrap.scrollTop=previousScrollTop;});}}
+$("cards").innerHTML=list.length?(quickMode?'<div class="tablewrap quick-list"><table class="quick-table"><tbody>':'<div class="tablewrap"><div class="table-scale"><table class="worktable"><colgroup><col style="width:110px"><col style="width:72px"><col style="width:96px"><col style="width:82px"><col style="width:210px"><col style="width:80px"><col style="width:190px"><col style="width:110px"><col style="width:150px"><col style="width:58px"><col data-duty-hidden style="width:200px"><col style="width:112px"><col style="width:145px"><col style="width:150px">'+(shiftView?'<col style="width:88px">':'')+'</colgroup><thead><tr><th>Agency</th><th>Ống/Bãi</th><th>ETA</th><th>Flight</th><th>Họ tên khách</th><th>Giờ</th><th>Loại dịch vụ</th><th>Order</th><th>NV phụ trách</th><th>Ảnh</th><th data-duty-hidden>NS trực</th><th>Ngày</th><th>Liên hệ</th><th>Copy</th>'+(shiftView?'<th>Trạng thái</th>':'')+'</tr></thead><tbody>')+list.map(b=>{const status=b.status||"Chưa phân công",mine=b.pickup_staff===profile.full_name;let buttons="";if(b.source_conflict&&roleCanManage())buttons+='<button class="secondary" data-resolve-source="'+b.id+'">Rà soát</button>';if(status==="Đang đón"&&mine){buttons+='<button data-finish="'+b.id+'" data-status="Đã đón">Đã gặp</button><button class="danger" data-finish="'+b.id+'" data-status="Không gặp khách">Không gặp</button>'}const badge=status==="Đã đón"?"good":status==="Đang đón"?"warn":status==="Không gặp khách"?"bad":"";const agencyKey=String(b.agency||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/đ/gi,"d").toUpperCase();const typeKey=String(serviceLabel(b)||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toUpperCase();const rowColor=b.is_extra_booking===true?"extra":/NGOAI\s*GIAO/.test(agencyKey)?"diplomatic":/URBOX|TO QUA|TO HOA/.test(agencyKey)?"urbox":/LINKCARE/.test(agencyKey)?"linkcare":/FOCUS/.test(agencyKey)?"focus":/\b(FULL|VIP|BUSINESS)\b|THUONG\s*GIA/.test(typeKey)?"full":"";if(quickMode)return quickRow(b,rowColor);return '<tr data-row-id="'+esc(b.id)+'" class="'+(shiftView&&isAccepted(b)?"marked-done ":"")+(rowColor?"pickup-color-"+rowColor:"")+(status==="Đã đón"?" pickup-completed":"")+'"><td data-label="Agency">'+esc(pickupAgencyLabel(b.agency))+'</td><td data-label="Ống/Bãi"><input type="text" class="gate-input" data-ps="'+(String(b.parking_gate||"").trim().toUpperCase()==="PS")+'" data-gate="'+esc(b.id)+'" value="'+esc(b.parking_gate||"")+'" aria-label="Ống/Bãi" placeholder="—" autocomplete="off"></td><td class="eta-cell" data-label="ETA"><input class="eta-input" type="text" inputmode="numeric" maxlength="5" placeholder="HH:MM" pattern="[0-2][0-9]:[0-5][0-9]" value="'+esc(timeText(b.estimated_arrival_time||""))+'" data-eta="'+b.id+'" aria-label="ETA giờ phút" title="Nhập giờ dự kiến đáp (HH:MM)"></td><td data-label="Flight"><input type="text" class="pickup-flight-input" data-flight-edit="'+esc(b.id)+'" value="'+esc(b.flight||"")+'" aria-label="Chuyến bay" autocomplete="off" autocapitalize="characters" spellcheck="false"></td><td class="guest-cell" data-label="Họ tên khách">'+esc(b.guest_name||"Chưa có tên")+'</td><td data-label="Giờ"><input type="text" inputmode="numeric" maxlength="5" placeholder="HH:MM" pattern="[0-2][0-9]:[0-5][0-9]" class="pickup-time-input" data-service-time="'+esc(b.id)+'" value="'+esc(timeText(b.service_time||""))+'" aria-label="Giờ bay"></td><td data-label="Loại dịch vụ">'+esc(serviceLabel(b)||"—")+shiftTimeNote(b)+'</td><td data-label="Order"><span class="sgn-order">'+esc(b.order_id||"—")+'<a class="sgn-order-link" hidden target="_blank" rel="noopener noreferrer" title="Mở Taseco" aria-label="Mở Taseco '+esc(b.order_id)+'"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12 12 4M4 4h8v8"/></svg></a></span></td><td data-label="NV phụ trách">'+esc(pickupStaffLabel(b.responsible_staff)||"Chưa phân công")+'</td><td class="photo-cell" data-label="Ảnh"><button type="button" class="photo-mini" title="Chụp / thêm / xem ảnh booking" data-evidence="'+b.id+'" aria-label="Thêm ảnh">📷</button></td><td data-label="NS trực">'+esc(pickupStaffLabel(b.pickup_staff)||"—")+'</td><td data-label="Ngày">'+esc(b.service_date||"—")+'</td><td data-label="Liên hệ"><div class="sgn-contact">—</div></td><td data-label="Copy">'+pickupCopyButtons(b)+'</td>'+(shiftView?'<td data-label="Trạng thái">'+acceptedButton(b)+'</td>':'')+'</tr>'}).join("")+'</tbody></table></div>'+(quickMode?'':'</div>'):'<div class="empty">Không có booking phù hợp với bộ lọc.</div>';const wrap=$("cards").querySelector(".tablewrap");if(wrap){wrap.scrollLeft=previousScroll;wrap.scrollTop=previousScrollTop;}const table=$("cards").querySelector(".worktable");if(table){pickupArrange(table);pickupBindMove(table)}applySheetWidths();if(table)pickupSheetUI(table);pickupGuestTotal(list);pickupExportButton(list);pickupContacts();pickupDateTabs();syncMarks();if(shiftView)bindCompactScroll(wrap);pickupFitFrame();if(wrap){wrap.scrollLeft=previousScroll;wrap.scrollTop=previousScrollTop;requestAnimationFrame(()=>{if(!wrap.isConnected)return;pickupFitFrame();wrap.scrollLeft=previousScroll;wrap.scrollTop=previousScrollTop;});}}
 async function loadStaffAdmin(){const d=await adminCall("list");$("staffAdminContent").innerHTML=(d.staff||[]).map(st=>'<div class="booking" style="margin:10px 0"><div class="booking-top"><div><b>'+esc(st.full_name)+'</b><div class="sub">'+esc(st.username)+' · '+(st.account_id?"Đã có tài khoản":"Chưa có tài khoản")+'</div></div><span class="tag '+(st.active?"good":"bad")+'">'+(st.active?"Đang hoạt động":"Đã khóa")+'</span></div><div class="toolbar" style="grid-template-columns:1fr 1fr;margin-top:10px"><div class="field"><label>Vai trò</label><select data-role="'+st.id+'" '+(st.username===profile.username?"disabled":"")+'><option value="staff" '+(st.role==="staff"?"selected":"")+'>Nhân viên</option><option value="manager" '+(st.role==="manager"?"selected":"")+'>Quản lý</option><option value="admin" '+(st.role==="admin"?"selected":"")+'>Quản trị viên</option></select></div><div class="field"><label>PIN mới (4 số)</label><input data-pin="'+st.id+'" type="password" inputmode="numeric" maxlength="4" pattern="[0-9]{4}" placeholder="Nhập PIN"></div></div><div class="card-actions"><button data-account="'+st.id+'">'+(st.account_id?"Đặt lại PIN":"Tạo tài khoản")+'</button><button class="secondary" data-active="'+st.id+'" data-value="'+(!st.active)+'" '+(st.username===profile.username&&!st.active?"disabled":"")+'>'+(st.active?"Khóa tài khoản":"Mở tài khoản")+'</button></div></div>').join("")}
 async function load(silent=false){if(loadingBookings||(silent&&(sheetDragging||pickupPinch||pickupTouchActive))||(silent&&Date.now()-sheetLastScroll<800)||(silent&&($("cards").contains(document.activeElement)&&document.activeElement.matches("input,select,textarea"))))return;loadingBookings=true;try{if(!silent)say("Đang tải dữ liệu…");const d=await call("list");const next=uniquePickupRows(d.bookings||[]);
  if(silent){
@@ -1352,9 +1437,9 @@ async function load(silent=false){if(loadingBookings||(silent&&(sheetDragging||p
   if(next.length===bookings.length&&next.every((b,i)=>{
     const old=bookings[i],keys=Object.keys(b);
     return keys.length===Object.keys(old).length&&keys.every(k=>old[k]===b[k]);
-  })){pickupUnassignedAlerts();pickupContacts();return true}
+  })){pickupUnassignedAlerts();pickupContacts();syncMarks(true);return true}
  }
- bookings=next;refreshPickupFilters();render();if(!silent)say("");return true;}finally{loadingBookings=false}}
+ bookings=next;refreshPickupFilters();marksScope="";render();if(!silent)say("");return true;}finally{loadingBookings=false}}
 async function uploadEvidence(id,file){const fd=new FormData();fd.append("action","upload_evidence");fd.append("id",id);fd.append("file",file);const r=await fetch(API,{method:"POST",headers:{"apikey":KEY,"Authorization":"Bearer "+token},body:fd});let d={};try{d=await r.json()}catch{}if(!r.ok)throw new Error(d.error||"Không tải được ảnh");return d}
 async function showEvidence(id){evidenceBookingId=id;$("evidenceUpload").hidden=true;$("evidenceContent").textContent="Đang tải ảnh…";$("evidenceFile").value="";$("evidenceLibrary").value="";$("evidenceFile").dataset.source="";$("evidenceSelected").textContent="Chưa chọn ảnh.";$("evidenceDialog").showModal();const d=await call("list_evidence",{id});$("evidenceContent").innerHTML=(d.evidence||[]).map(x=>'<div class="history-row"><a href="'+esc(x.signed_url)+'" target="_blank" rel="noopener"><img src="'+esc(x.signed_url)+'" alt="Ảnh minh chứng" style="display:block;max-width:100%;max-height:220px;object-fit:contain;border-radius:8px;margin-bottom:6px"></a><b>'+esc(x.staff_name)+'</b> · '+esc(new Date(x.created_at).toLocaleString("vi-VN"))+'<div class="sub">'+esc(x.original_filename)+'</div></div>').join("")||'<p class="sub">Chưa có ảnh minh chứng cho booking này.</p>'}
 function openEdit(b){editing=b;$("editArrival").value=b.estimated_arrival_time||"";$("editGate").value=b.parking_gate||"";$("editFlight").value=b.flight||"";$("editGuest").value=b.guest_name||"";$("editAgency").value=b.agency||"";$("editTime").value=b.service_time||"";$("editType").value=b.service_type||"";$("editOrder").value=b.order_id||"";$("editDialog").showModal()}
@@ -1802,4 +1887,40 @@ html body #ftApp #ftMain #app #cards .pickup-actions.with-free #onlyFree[aria-pr
  html body #ftApp #ftMain #app #cards .pickup-actions.with-free{flex-wrap:wrap!important}
  html body #ftApp #ftMain #app #cards .pickup-actions.with-free .pickup-direction{flex:1 0 100%;max-width:none}
 }
+</style><style id="shift-finish">
+#markSync:not(:empty){font:600 12px system-ui;color:#953709;background:#fff4de;padding:5px}
+html body #ftApp #ftMain #app.shift-work #shiftCount{font:600 11px/1.3 system-ui!important;text-align:right;white-space:nowrap;max-width:none}
+html body #ftApp #ftMain #app.shift-work #shiftCount b{color:#974302}
+html body #ftApp #ftMain #app.shift-work #shiftPanel .shift-bar{gap:4px}
+html body #ftApp #ftMain #app.shift-work #shiftPanel #shiftChoice{font-size:12px!important;height:32px!important;min-height:32px!important}
+html body #ftApp #ftMain #app.shift-work #cards .pickup-actions.with-free button.pickup-export-sheet{background:#e6edf7!important;color:#38557d!important;-webkit-text-fill-color:#38557d!important;font-weight:600!important}
+html body #ftApp #ftMain #app.shift-work #cards .quick-list .quick-head .quick-order a.sgn-order-link:not([hidden]){
+ background:#18468b!important;color:white!important;-webkit-text-fill-color:white!important;min-height:36px!important;height:auto!important;padding:3px 4px!important;font:650 11px/1.2 system-ui!important;gap:1px!important
+}
+html body #ftApp #ftMain #app.shift-work #cards .quick-list .quick-head .quick-order a.sgn-order-link :is(b,span){color:white!important;-webkit-text-fill-color:white!important;background:transparent!important}
+html body #ftApp #ftMain #app.shift-work #cards .quick-table .quick-head{grid-template-columns:74px minmax(0,1fr) 33px;gap:6px}
+html body #ftApp #ftMain #app.shift-work #cards .quick-list tr{margin:4px 0!important;--stripe:#cad8ea;--tint:#fff}
+html body #ftApp #ftMain #app.shift-work #cards .quick-list tr.quick-full{--stripe:#78b45a;--tint:#f1faec}
+html body #ftApp #ftMain #app.shift-work #cards .quick-list tr.quick-linkcare{--stripe:#a74776;--tint:#fff2f8}
+html body #ftApp #ftMain #app.shift-work #cards .quick-list tr:is(.quick-urbox,.quick-extra){--stripe:#7655ad;--tint:#f5f1ff}
+html body #ftApp #ftMain #app.shift-work #cards .quick-list tr.quick-focus{--stripe:#2059b5;--tint:#edf4ff}
+html body #ftApp #ftMain #app.shift-work #cards .quick-list tr.quick-diplomatic{--stripe:#ff6900;--tint:#fff3e7}
+html body #ftApp #ftMain #app.shift-work #cards .quick-list tr td article{padding:4px 6px!important;background:var(--tint)!important;border-left:5px solid var(--stripe)!important;border-radius:7px!important;box-shadow:0 0 0 1px #d6dfed}
+html body #ftApp #ftMain #app.shift-work #cards .quick-list tr td{padding:0!important;background:var(--stripe)!important}
+html body #ftApp #ftMain #app.shift-work #cards .quick-list tr.quick- td{background:white!important}
+html body #ftApp #ftMain #app.shift-work #cards .quick-list .quick-meta{margin:3px 0 5px;line-height:1.35;font-size:11.5px;color:#405576}
+html body #ftApp #ftMain #app.shift-work .leg{display:inline-block;padding:1px 5px;border-radius:5px;font-weight:750}
+html body #ftApp #ftMain #app.shift-work .arr{background:#daeaff;color:#164994}
+html body #ftApp #ftMain #app.shift-work .dep{background:#ffe5cb;color:#893c00}
+html body #ftApp #ftMain #app.shift-work .free-staff,html body #ftApp #ftMain #app.shift-work .check-flight{color:#983600;font-weight:750}
+html body #ftApp #ftMain #app.shift-work .owner-staff{font-weight:650;color:#314b71}
+html body #ftApp #ftMain #app.shift-work #cards .quick-list .quick-actions button{min-height:32px!important;height:32px!important}
+html body #ftApp #ftMain #app.shift-work #cards tr.marked-done article,html body #ftApp #ftMain #app.shift-work #cards tr.marked-done td:not([data-label="Trạng thái"]):not(:has(article)){opacity:.74}
+html body #ftApp #ftMain #app.shift-work #cards tr.marked-done .quick-meta::after{content:" · ✓ Đã nhận và nhắn";color:#005836;font-weight:750}
+html body #ftApp #ftMain #app.shift-work #cards button.action-used[data-copy-field]::before{content:"✓";margin-right:2px}
+html body #ftApp #ftMain #app.shift-work #cards button.action-used[data-contact]::before{content:"↗";margin-right:2px}
+html body #ftApp #ftMain #app.shift-work #cards .quick-list{max-height:max(285px,calc(100dvh - 224px))!important}
+html body #ftApp #ftMain #app.shift-work.shift-scrolled #cards .pickup-day-tabs,html body #ftApp #ftMain #app.shift-work.shift-scrolled #shiftPanel{display:none!important}
+html body #ftApp #ftMain #app.shift-work.shift-scrolled #cards .quick-list{max-height:max(330px,calc(100dvh - 146px))!important}
+@media(max-width:365px){html body #ftApp #ftMain #app.shift-work #shiftCount{font-size:10px!important} html body #ftApp #ftMain #app.shift-work #shiftPanel #shiftChoice{font-size:11px!important} html body #ftApp #ftMain #app.shift-work #cards .quick-list .quick-head{grid-template-columns:68px minmax(0,1fr) 32px}}
 </style></body></html>
