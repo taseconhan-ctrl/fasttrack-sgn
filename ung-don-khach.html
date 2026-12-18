@@ -710,7 +710,7 @@ function normalizeAgency(s){
   if(/kkday/.test(x)) return "KKday";
   return clean(s);
 }
-function direction(b){return /đón khách|arrival/i.test(b.service)?"ARRIVAL":/tiễn khách|departure/i.test(b.service)?"DEPARTURE":""}
+function direction(b){return /đón khách|arrival/i.test(b.service)?"ARRIVAL":/tiễn khách|departure|^\s*(?:tiễn|tien)\b/i.test(b.service)?"DEPARTURE":""}
 function isDomestic(b){return /quốc nội|domestic/i.test(b.service)}
 function isPartner(b){return ["LINKCARE","VIETTEL","URBOX"].includes(normalizeAgency(b.agency))}
 function isFull(b){return /\b(full|vip|business class|thương gia)\b/i.test(b.service)}
@@ -833,6 +833,7 @@ return (b,contact,channel,account,saved=null)=>{
  const who=staff?.name||actual.normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[đĐ]/g,'D');
  const names=[b.guest_name.replace(/\s*\(?\+\s*\d+\)?\s*$/,'').trim()].filter(Boolean);
  const booking={names,pax:pickupGuestCount(b),order:b.order_id,flight:b.flight,time:timeText(b.service_time),date:b.service_date.split('-').reverse().join('/'),agency:b.agency,service:b.service_type,raw:contact.priority?"ƯTCK":""};
+ const englishBody=()=>(refundEligible(booking)?refundBody:bodyEnglish)(booking,who,staff?.phone||"","+84 866624188");
  if(channel==="copy"){
   if(saved){
    booking.names=saved.names;
@@ -840,14 +841,15 @@ return (b,contact,channel,account,saved=null)=>{
    booking.tickets=Array.isArray(saved.tickets)?saved.tickets:[];
    booking.raw+=/ưu tiên check.?in|priority check.?in|ƯTCK/i.test(saved.service||"")?" ƯTCK":"";
   }
-  const out={sub:subject(booking),vi:bodyVietnamese(booking,staff?.vnName||actual)};
+  const out={sub:subject(booking)};
+  if(showVietnameseCopy(b))out.vi=bodyVietnamese(booking,staff?.vnName||actual);
+  else out.en=englishBody();
   if(isDomestic(booking)&&booking.order&&booking.flight&&booking.date&&booking.time&&booking.names.length===booking.pax){
    Object.assign(out,copyDomestic({...booking,tickets:booking.tickets||[]}));
   }
   return out;
  }
- const body=isPartner(booking)?bodyVietnamese(booking,staff?.vnName||actual):
- (refundEligible(booking)?refundBody:bodyEnglish)(booking,who,staff?.phone||"","+84 866624188");
+ const body=isPartner(booking)?bodyVietnamese(booking,staff?.vnName||actual):englishBody();
  if(channel==="wa"&&/^[1-9]\d{7,14}$/.test(contact.phone||""))return "https://wa.me/"+contact.phone+"?text="+encodeURIComponent(body);
  if(channel==="mail"&&/^[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}$/i.test(contact.email||""))return gmailLink(contact.email,gmailBookingSubject(booking,"Fast Track SGN"),body);
  throw Error("Booking chưa có liên hệ hợp lệ.");
@@ -885,10 +887,10 @@ function showVietnameseCopy(b){
  const surnames=new Set("nguyen tran le pham huynh hoang phan vu vo dang bui do ho ngo duong ly dinh truong ta luu dao vuong cao mai trinh phung bach ha chau luong thai lam to ton quach doan tang kieu trieu mac dam lai nong".split(" "));
  return surnames.has(flat[0])||surnames.has(flat.at(-1))||flat.some(w=>/^(thi|ngoc|quynh|tuan|thuy|khanh|huyen|phuong|nhung|thanh|trang|thao|nghia|huong|thien|quoc|minh)$/.test(w));
 }
-const copyLabels={sub:"Subject",vi:"Body VI",f1:"Form 1",f2:"Form 2"};
+const copyLabels={sub:"Subject",vi:"Body VI",en:"Body ENG",f1:"Form 1",f2:"Form 2"};
 function pickupCopyButtons(b){
  if(!b.order_id||!b.guest_name||!b.service_date)return "—";
- const keys=showVietnameseCopy(b)?["sub","vi"]:["sub"];
+ const keys=["sub",showVietnameseCopy(b)?"vi":"en"];
  if(/quốc nội|domestic/i.test(b.service_type)||/quốc nội|domestic/i.test(copySource(b)?.service||"")){
   const fields=copyFields(b);
   if(fields.f1)keys.push("f1");
@@ -902,7 +904,7 @@ $("cards").addEventListener("click",async e=>{
  const id=button.closest("tr").dataset.rowId;
  const b=bookings.find(x=>String(x.id)===id);
  const k=button.dataset.copyField;
- if(!b||!copyLabels[k]||(k==="vi"&&!showVietnameseCopy(b)))return;
+ if(!b||!Object.hasOwn(copyLabels,k))return;
  try{
   const value=copyFields(b)[k];
   if(!value)return say("Thiếu dữ liệu cho mẫu này.");
