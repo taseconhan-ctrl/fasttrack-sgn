@@ -785,7 +785,7 @@ function paintContact(row,b,c){
   for(const [kind,field,title] of [["wa","phone","WhatsApp"],["mail","email","Gmail"]]){
    if(!c[field])continue;
    const btn=document.createElement("button");
-   btn.type="button";btn.dataset.contact=kind;btn.textContent=title;
+   btn.type="button";btn.dataset.contact=kind;btn.textContent=(c.marks?.[kind]==="sent"?"✓ ":c.marks?.[kind]?"! ":"")+title;
    btn.setAttribute("aria-label","Soạn "+title+" · "+b.order_id);
    box.append(btn);
   }
@@ -793,7 +793,44 @@ function paintContact(row,b,c){
  if(!box.children.length){box.textContent="—";box.title="Chưa có liên hệ đã đối chiếu"}
  else box.title="";
 }
+function renderHandover(rows,byId){
+ const area=$("handoverBody"),summary=$("handoverTitle");
+ if(!area||!summary)return;
+ const lines=[],items=[];let done=0,check=0,missing=0;
+ for(const id of rows.keys()){
+  const b=byId.get(id),c=contactCache.get(id)?.item;
+  if(!b)continue;
+  const matched=sameContact(b,c);
+  const marks=matched?c.marks||{}:{};
+  const sent=Object.values(marks).includes("sent");
+  const pending=Object.values(marks).some(v=>v==="reserved"||v==="clicked"||v==="uncertain");
+  if(sent)done++;if(pending)check++;
+  if(!matched||(!c.phone&&!c.email))missing++;
+  const line=[b.service_date,timeText(b.service_time),b.order_id,b.flight,b.responsible_staff||"Chưa phân công",...Object.entries(marks).map(([k,v])=>({wa:"WA",mail:"Gmail",claim:"Nhận việc"}[k]+(v==="sent"?" ✓":" cần kiểm tra")))].join(" · ");
+  lines.push(line);
+  const row=document.createElement("div");row.textContent=line+" ";
+  if(matched)for(const [kind,label] of [["wa","WA"],["mail","Gmail"]]){
+   if(marks[kind]==="sent"||!(kind==="wa"?c.phone:c.email))continue;
+   const button=document.createElement("button");button.textContent="Đã gửi "+label;button.type="button";
+   button.onclick=async()=>{
+    if(!confirm("Xác nhận đã gửi "+label+" cho "+b.order_id+"? Tiện ích sẽ bỏ qua kênh này."))return;
+    button.disabled=true;
+    try{await pickupContactRequest({action:"mark",id,channel:kind,contact:{order:b.order_id,date:b.service_date}});contactCache.delete(id);await pickupContacts()}
+    catch(e){button.disabled=false;alert(e.message)}
+   };row.append(button);
+  }
+  items.push(row);
+ }
+ summary.textContent="Bàn giao · "+done+"/"+rows.size+" đơn đã báo gửi · "+check+" cần kiểm tra · "+missing+" thiếu liên hệ";
+ area.replaceChildren(...items);
+ $("handoverCopy").onclick=async()=>{try{await navigator.clipboard.writeText([summary.textContent,...lines].join("\n"));say("Đã sao chép bàn giao")}catch{say("Không thể sao chép")}};
+}
 async function pickupContacts(){
+ if(!$("handoverBody")){
+ const panel=document.createElement("details");panel.style.cssText="margin:4px 0;color:#2e4874;font-size:12px";
+ panel.innerHTML='<summary id="handoverTitle" style="cursor:pointer;font-weight:600">Bàn giao liên hệ</summary><button id="handoverCopy" type="button">Sao chép bàn giao</button><div id="handoverBody" style="max-height:220px;overflow:auto;line-height:2.2"></div>';
+ $("cards").before(panel);
+ }
  const run=++contactRun;
  const byId=new Map(bookings.map(b=>[String(b.id),b]));
  const rows=new Map([...$("cards").querySelectorAll("tr[data-row-id]")].map(r=>[r.dataset.rowId,r]));
@@ -816,6 +853,7 @@ async function pickupContacts(){
     paintContact(rows.get(id),byId.get(id),item);
    }
   }
+  if(run===contactRun)renderHandover(rows,byId);
  }catch{if(run===contactRun)say("Chưa tải được thông tin liên hệ. Bấm ↻ để thử lại.")}
 }
 $("cards").addEventListener("click",async event=>{
@@ -829,6 +867,7 @@ $("cards").addEventListener("click",async event=>{
  try{
   const [c]=await pickupContactRequest({action:"lookup",id});
   if(!sameContact(b,c))throw Error("Liên hệ đã đổi hoặc chưa xác minh. Vui lòng tải lại danh sách.");
+  if(c.marks?.[button.dataset.contact]&&!confirm("Kênh này đã được xử lý hoặc đang chờ kiểm tra. Vẫn mở bản soạn?")){tab?.close();return}
   const href=pickupCompose(b,c,button.dataset.contact,profile);
   if(tab&&!tab.closed)tab.location.replace(href);else window.location.assign(href);
  }catch(error){tab?.close();alert(error.message||"Không thể mở bản nháp.")}
