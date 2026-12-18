@@ -643,9 +643,9 @@ function quickRow(b,color){
  const order=esc(b.order_id||"—");
  const agency=pickupCompose(b,null,"agency",null);
  const info=[b.flight,agency,serviceLabel(b),pickupStaffLabel(b.responsible_staff)].filter(Boolean).map(esc).join(" · ");
- const link='<a class="sgn-order-link" hidden target="_blank" rel="noopener noreferrer" aria-label="Mở Taseco '+order+'">'+order+' ↗</a><span class="plain-order">'+order+'</span>';
+ const link='<div class="quick-order"><a class="sgn-order-link" hidden target="_blank" rel="noopener noreferrer" aria-label="Mở Taseco đơn '+order+'"><span>Taseco ↗</span><b>'+order+'</b></a><span class="plain-order">'+order+'<small>Chưa có link</small></span></div>';
  return '<tr data-row-id="'+esc(b.id)+'" class="quick-'+color+'"><td><article>'+
- '<div class="quick-head"><time>'+esc(timeText(b.service_time)||"—")+'</time><strong>'+esc(b.guest_name||"—")+'</strong>'+link+acceptedButton(b)+'</div>'+
+ '<div class="quick-head">'+link+'<strong><time>'+esc(timeText(b.service_time)||"—")+'</time> '+esc(b.guest_name||"—")+'</strong>'+acceptedButton(b)+'</div>'+
  '<div class="quick-meta">'+info+shiftTimeNote(b)+'</div>'+
  '<div class="quick-actions">'+pickupCopyButtons(b)+'<div class="sgn-contact">—</div></div>'+
  '</article></td></tr>';
@@ -1731,12 +1731,25 @@ html body #ftApp #app #quickSwitch{padding:0 9px!important;margin:0!important;wi
 #app.quick-mode .quick-full td{background:#78b45a;color:white}
 #app.quick-mode .quick-diplomatic td{background:#ff6900;color:#202020}
 #app.quick-mode .quick-table article{background:white;color:#152f53;padding:6px 8px;border-radius:7px;box-shadow:0 0 0 1px #dae3ef;font:13px/1.3 system-ui;text-align:left;overflow-wrap:anywhere}
-#app.quick-mode .quick-head,.quick-actions{display:flex;align-items:center;gap:5px}
+html body #ftApp #ftMain #app.quick-mode #cards .quick-list :is(table.quick-table,tbody,tr,td,article){
+ display:block!important;box-sizing:border-box!important;width:100%!important;max-width:100%!important;min-width:0!important;white-space:normal!important
+}
+html body #ftApp #ftMain #app.quick-mode #cards .quick-list tr{margin:6px 0!important}
+html body #ftApp #ftMain #app.quick-mode #cards .quick-list td{padding:0 0 0 4px!important}
+html body #ftApp #ftMain #app.quick-mode #cards .quick-list article{padding:7px 8px!important}
+html body #ftApp #ftMain #app.quick-mode #cards .quick-head{display:grid!important;grid-template-columns:82px minmax(0,1fr) 34px;align-items:center;gap:8px}
+html body #ftApp #ftMain #app.quick-mode #cards .quick-order{min-width:0;text-align:center;font:600 12px/1.2 system-ui}
+html body #ftApp #ftMain #app.quick-mode #cards .quick-order .plain-order small{display:block;color:#61708a;font-size:10px}
+html body #ftApp #ftMain #app.quick-mode #cards .quick-order a.sgn-order-link:not([hidden])+.plain-order{display:none!important}
+html body #ftApp #ftMain #app.quick-mode #cards .quick-order a.sgn-order-link:not([hidden]){flex-direction:column;align-items:center;justify-content:center;box-sizing:border-box;width:100%!important;height:auto!important;min-height:42px!important;background:#244e96!important;color:white!important;-webkit-text-fill-color:white!important;line-height:1.35!important}
+html body #ftApp #ftMain #app.quick-mode #cards .quick-order a.sgn-order-link b{font:600 11px system-ui;letter-spacing:.04em}
+html body #ftApp #ftMain #app.quick-mode #cards .quick-actions{display:flex;align-items:center;gap:4px}
+html body #ftApp #ftMain #app.quick-mode #cards .quick-actions>*{min-width:0;max-width:100%}
 #app.quick-mode .quick-head time{font-weight:750;color:#235193;font-variant-numeric:tabular-nums}
 #app.quick-mode .quick-head strong{flex:1;min-width:0;font-size:14px}
 #app.quick-mode .quick-meta{color:#526681;font-size:12px;margin:1px 0 7px}
 #app.quick-mode .quick-meta .shift-note{display:inline;margin-left:5px;color:#8a4517!important;font-size:11px}
-#app.quick-mode .quick-head a:not([hidden])+.plain-order{display:none}
+
 #app.quick-mode .quick-actions{flex-wrap:wrap;gap:4px}
 #app.quick-mode .quick-actions .sgn-copy,.quick-actions .sgn-contact{display:flex;gap:4px;flex-wrap:wrap;justify-content:flex-start; font-size:11px;color:#7c4b20}
 html body #ftApp #ftMain #app.quick-mode #cards .quick-list{height:auto!important;max-height:max(330px,calc(100dvh - 232px))!important;border:none!important;background:transparent!important;overflow:auto!important}
