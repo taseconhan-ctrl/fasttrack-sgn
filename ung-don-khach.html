@@ -581,24 +581,61 @@ $("cards").addEventListener("click",event=>{
 window.addEventListener("storage",e=>{
  if(shiftView&&profile&&e.key?.startsWith("sgn.accepted.v1:"))render();
 });
-function acceptedText(list){
- let missing=0;
- const lines=list.map(b=>{
-  const c=contactCache.get(String(b.id))?.item;
-  const phone=sameContact(b,c)?String(c.phone||c.zalo||"").trim():"";
-  if(!phone)missing++;
-  return copyFields(b).sub.replace(/[\r\n\t]+/g," ").trim()+"\t"+(phone||"Chưa có SĐT");
- });
+function acceptedNumber(b,c){
+ if(!sameContact(b,c))return "";
+ for(const value of [c.phone,c.zalo]){
+  if(typeof value!=="string")continue;
+  const digits=value.trim().replace(/^\+/,"").replace(/[\s().-]/g,"");
+  if(/^\d{8,15}$/.test(digits))return digits;
+ }
+ return "";
+}
+async function acceptedText(list,note){
+ let next=0,missing=0,done=0;
+ const lines=new Array(list.length);
+ async function worker(){
+  while(next<list.length){
+   const index=next++,b=list[index],id=String(b.id);
+   if(!note.isConnected||!acceptedOnly||!isAccepted(b))throw Error("changed");
+   const hit=contactCache.get(id)?.item;
+   let phone=acceptedNumber(b,hit);
+   if(!phone&&sameContact(b,hit)&&(hit.phone||hit.zalo)){
+    const [detail]=await pickupContactRequest({action:"lookup",id});
+    if(!sameContact(b,detail))throw Error("changed");
+    phone=acceptedNumber(b,detail);
+   }
+   if(!phone)missing++;
+   lines[index]=copyFields(b).sub.replace(/[\r\n\t]+/g," ").trim()+"\t"+(phone||"Chưa có SĐT");
+   note.textContent="Đang lấy SĐT · "+(++done)+"/"+list.length;
+  }
+ }
+ const workers=await Promise.allSettled(Array.from({length:Math.min(4,list.length)},worker));
+ if(workers.some(w=>w.status==="rejected"))throw Error("lookup");
+ if(!note.isConnected||!acceptedOnly||!list.every(isAccepted))throw Error("changed");
  return {text:lines.join("\n"),missing};
 }
 async function copyAccepted(list){
  if(!acceptedOnly||!list.length||!list.every(isAccepted))return;
- const note=$("acceptedNote");
+ const note=$("acceptedNote"),btn=$("acceptedCopy");
+ if(!note||!btn||btn.disabled)return;
+ btn.disabled=true;
+ note.textContent="Đang lấy SĐT…";
+ let result;
  try{
-  const result=acceptedText(list);
-  await navigator.clipboard.writeText(result.text);
+  const pending=acceptedText(list,note);
+  // Safari requires clipboard.write during the original tap.
+  let writing;
+  if(typeof ClipboardItem==="function"&&navigator.clipboard?.write){
+   const blob=pending.then(r=>new Blob([r.text],{type:"text/plain"}));
+   blob.catch(()=>{});
+   try{writing=navigator.clipboard.write([new ClipboardItem({"text/plain":blob})]).then(()=>true,()=>false)}catch{}
+  }
+  result=await pending;
+  if(!await writing)await navigator.clipboard.writeText(result.text);
   note.textContent="Đã copy "+list.length+" đơn"+(result.missing?" · "+result.missing+" đơn thiếu SĐT":" · Subject + SĐT");
- }catch{note.textContent="Chưa copy được. Kiểm tra quyền sao chép."}
+ }catch{
+  note.textContent=result?"Chưa copy được. Kiểm tra quyền sao chép.":"Chưa lấy đủ liên hệ. Bấm ↻ rồi thử lại.";
+ }finally{btn.disabled=false}
 }
 function setupShiftView(){
  if(!shiftView)return;
