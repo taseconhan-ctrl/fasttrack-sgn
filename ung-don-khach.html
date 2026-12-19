@@ -777,11 +777,12 @@ function phoneControls(){
  if(!smallScreen.matches||classic)return;
  $("jobSearch").setAttribute("aria-label",$("app").classList.contains("searchJobs")?"Đóng tìm kiếm":"Tìm đơn");
  if($("findJob").value)$("app").classList.add("searchJobs");
- $("quickSwitch").textContent=quickMode?"☷":"▤";
+ $("quickSwitch").innerHTML='<svg width="19" height="19" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">'+(quickMode?'<rect x="2" y="3" width="16" height="14" rx="2"/><path d="M2 8H18M2 12H18M8 8V17"/>':'<rect x="2" y="2" width="16" height="6" rx="2"/><rect x="2" y="12" width="16" height="6" rx="2"/>')+'</svg>';
  $("quickSwitch").setAttribute("aria-label",quickMode?"Xem bảng":"Xem thẻ");
  $("fastJob").textContent=focusJobs?"Thoát nhanh":"Nhận nhanh";
- $("acceptedTab").textContent="Đã nhận ("+$("metrics").querySelector('[data-metric=sent] b').textContent+")";
+ $("acceptedTab").textContent="Đã nhắn ("+$("metrics").querySelector('[data-metric=sent] b').textContent+")";
  $("metrics").querySelector('[data-metric=free]').firstChild.textContent="Chưa NV ";
+ for(const btn of $("metrics").children){const label=document.createElement("span");label.textContent=btn.firstChild.textContent.trim();btn.firstChild.replaceWith(label)}
  for(const opt of $("shiftChoice").options)if(opt.value)opt.textContent=opt.value+" · "+shiftHours[opt.value].map(h=>String(h%24).padStart(2,"0")).join("–");
 }
 function phoneList(wrap,list,mode){
@@ -817,6 +818,7 @@ function phoneList(wrap,list,mode){
   }
   const detail=line("jobDetail",b.service_type+" · "+b.service_date.split("-").reverse().join("/"),status);
   const card=line("jobCard",head,identity,meta,notes,timing,tools,warning,detail);
+  card.dataset.tone=isAccepted(b)?"sent":noAssignedStaff(b)?"free":head.querySelector(".vip")?"vip":isArrivalBooking(b)?"in":"out";
   if(compact){
    const shortcut=line("shortcuts");
    for(const [label,title,selector] of [["⧉","Sao chép nội dung","[data-copy-field=en],[data-copy-field=vi]"],["✉︎","Liên hệ","[data-contact=wa],[data-contact=zalo],[data-contact=mail]"]]){
@@ -879,7 +881,7 @@ function deskSetup(){
    alert("Khách trong ca và bộ lọc hiện tại\nĐón · "+sum(rows.filter(isArrivalBooking))+" khách\nTiễn · "+sum(rows.filter(b=>!isArrivalBooking(b)))+" khách\nTổng · "+rows.length+" khách chính + "+(sum(rows)-rows.length)+" khách đi cùng");
    return;
   }
-  focusJobs=false;unassignedOnly=k==="free";
+  focusJobs=false;unassignedOnly=k==="free";if(unassignedOnly||k==="all")jobScope="";
 
   const accepted=k==="sent";
   pickupMainTab(true,accepted);
@@ -888,9 +890,10 @@ function deskSetup(){
  };
  smallScreen.addEventListener("change",()=>{classic=false;quickMode=smallScreen.matches;
  for(const opt of $("shiftChoice").options)if(opt.value)opt.textContent=opt.value+" · "+shiftHours[opt.value].map(h=>String(h%24).padStart(2,"0")+":00").join(" – ");
- $("fastJob").textContent="Nhận nhanh";$("acceptedTab").textContent="ĐƠN ĐÃ NHẬN";render()});
+ $("fastJob").textContent="Nhận nhanh";$("acceptedTab").textContent="ĐÃ NHẮN";render()});
 }
 function deskMetrics(){
+ scopeMinute=Math.floor(Date.now()/60000);
  $("app").classList.toggle("quick-mode",quickMode&&!classic);
  $("quickSwitch").textContent=quickMode?"Xem bảng":"Xem thẻ";
  $("classicJob").textContent=classic?"Bảng mới":"Bảng gốc";
@@ -964,7 +967,7 @@ $("cards").addEventListener("click",e=>{
 
 function setupShiftView(){
  if(!shiftView)return;
- const tab=document.createElement("button");tab.id="acceptedTab";tab.type="button";tab.setAttribute("role","tab");tab.setAttribute("aria-selected","false");tab.textContent="ĐƠN ĐÃ NHẬN";tab.onclick=()=>pickupMainTab(true,true);$("pickupSetupTab").after(tab);tab.parentElement.classList.add("shift-tabs");
+ const tab=document.createElement("button");tab.id="acceptedTab";tab.type="button";tab.setAttribute("role","tab");tab.setAttribute("aria-selected","false");tab.textContent="ĐÃ NHẮN";tab.onclick=()=>pickupMainTab(true,true);$("pickupSetupTab").after(tab);tab.parentElement.classList.add("shift-tabs");
  document.title="Nhận đơn · Fast Track SGN";
  document.querySelector(".ft-top-context b").textContent="Nhận đơn";
  const active=document.querySelector('#ftSidebar a[href="ung-don-khach.html"]');
@@ -1056,14 +1059,56 @@ function openPickupFilter(kind){
  $("multiSearch").oninput=draw;
  $("multiClear").onclick=()=>{draft.clear();$("multiSearch").value="";draw()};
  $("multiApply").onclick=()=>{
-  selectedFilters[kind]=draft;if(kind==="staff")unassignedOnly=false;dialog.close();updateFilterButtons();render();
+  selectedFilters[kind]=draft;if(kind==="staff"){unassignedOnly=false;if(jobScope==="mine")jobScope=""}dialog.close();updateFilterButtons();render();
  };
  draw();dialog.showModal();
 }
 for(const k of multiKinds)$(k+"Filter").onclick=()=>openPickupFilter(k);
 $("multiCancel").onclick=()=>$("multiPicker").close();
 updateFilterButtons();
-let unassignedOnly=false;
+
+let unassignedOnly=false,jobScope="",scopeMinute=-1;
+function staffKey(value){
+ const name=serviceKey(value).replace(/đ/g,"d").replace(/\d{8,}/g,"").replace(/[^a-z0-9]/g,"").replace(/^sgn|sgn$/g,"");
+ const aliases={nguyenngocnhan:"nhan",ngocnhan:"nhan",tuankhanh:"khanh",minhkhoa:"khoa",vandiep:"diep",david:"diep",vietquang:"quang",donghung:"donghung",lengocduong:"duong",ngocduong:"duong",thanhhung:"thanhhung",vuvanbinh:"binh",trungan:"an"};
+ // Keep Hưng and Hùng distinct even when the source includes a station prefix.
+ if(/hưng/i.test(String(value).normalize("NFC")))return "donghung";
+ if(/hùng/i.test(String(value).normalize("NFC")))return "thanhhung";
+ return aliases[name]||name;
+}
+function mineJob(b){
+ if(!profile||noAssignedStaff(b))return false;
+ const key=staffKey(b.responsible_staff);
+ return !!key&&[profile.full_name,profile.username].some(v=>v&&staffKey(v)===key);
+}
+function scopeMatch(b,minute){
+ if(!jobScope)return true;
+ if(jobScope==="mine")return mineJob(b);
+ const time=timeText(b.service_time);
+ if(!/^([01]\d|2[0-3]):[0-5]\d$/.test(time))return false;
+ const when=Date.parse(b.service_date+"T"+time+":00+07:00")/60000;
+ return Number.isFinite(when)&&(jobScope==="next"?when>=minute:when<minute);
+}
+function jobFilter(bar){
+ const el=document.createElement("select");
+ el.id="jobScope";el.setAttribute("aria-label","Lọc nhanh theo giờ bay hoặc nhân viên phụ trách");
+ for(const [value,label] of [["","Mọi đơn"],["next","Sắp tới"],["past","Đã qua giờ"],["free","Chưa có NV"],["mine","Đơn của tôi"]]){
+  if(value==="free"&&acceptedOnly)continue;
+  el.add(new Option(label,value));
+ }
+ el.value=unassignedOnly&&!acceptedOnly?"free":jobScope;
+ el.dataset.active=String(!!el.value);
+ el.onchange=()=>{
+  unassignedOnly=el.value==="free";
+  jobScope=unassignedOnly?"":el.value;
+  if(unassignedOnly||jobScope==="mine"){selectedFilters.staff.clear();updateFilterButtons()}
+  pickupSelection=null;
+  const wrap=$("cards").querySelector(".tablewrap");if(wrap)wrap.scrollTop=0;
+  render();
+ };
+ bar.append(el);
+}
+
 function noAssignedStaff(b){
  const staff=serviceKey(b.responsible_staff).replace(/\s+/g," ");
  return /^(?:[_–—-]+|chua phan cong|chua co nv nhan viec|chua nhan viec|sgn\s*[-–—]?\s*dich vu)?$/.test(staff);
@@ -1071,7 +1116,8 @@ function noAssignedStaff(b){
 function filtered(base=false){
  const {agency,service,status,staff}=selectedFilters;
  const date=$("dateFilter").value,q=$("search").value.trim().toLowerCase();
- return bookings.filter(b=>isListBooking(b)&&(base||matchesDirection(b))&&(base||!focusJobs||!isAccepted(b))
+ const minute=Math.floor(Date.now()/60000);
+ return bookings.filter(b=>isListBooking(b)&&(!shiftView||scopeMatch(b,minute))&&(base||matchesDirection(b))&&(base||!focusJobs||!isAccepted(b))
   &&(!agency.size||agency.has(pickupMatchKey(b,"agency")))
   &&(!service.size||service.has(pickupMatchKey(b,"service")))
   &&inPickupShift(b,date)&&(base||!acceptedOnly||isAccepted(b))
@@ -1380,9 +1426,7 @@ function paintContact(row,b,c){
     action.textContent=({wa:"WA",mail:"Mail",zalo:"Zalo"})[first?.dataset.contact]||"…";
     action.setAttribute("aria-label",first?.getAttribute("aria-label")||"Xem chi tiết liên hệ");
    }
-   if(sameContact(b,c)&&!c.email&&first){
-    const icon=document.createElement("span");icon.className="absentMail";icon.textContent="✉︎";icon.title="Thiếu email";icon.setAttribute("aria-label","Thiếu email");box.append(icon);
-   }
+
   }
   missing.textContent=sameContact(b,c)?[!c.phone&&!c.zalo?"Thiếu SĐT":"",!c.email&&!row.closest(".phoneList")?"Thiếu email":""].filter(Boolean).join(" · "):contactCache.has(String(b.id))?"Chưa xác minh":"Đang tải…";
  }
@@ -1646,23 +1690,7 @@ function pickupExportButton(list){const b=document.createElement("button");b.typ
   $("cards").prepend(note);
  }
  bar.append(group);
- if(shiftView&&!acceptedOnly){
-  const toggle=document.createElement("button");
-  toggle.type="button";toggle.id="onlyFree";
-  toggle.textContent="Chưa nhận";toggle.setAttribute("aria-label","Chỉ hiện đơn chưa có nhân viên nhận việc");
-  toggle.setAttribute("aria-pressed",String(unassignedOnly));
-  toggle.title="Chỉ hiện đơn chưa có nhân viên nhận việc trong ca đang chọn";
-  toggle.onclick=()=>{
-   unassignedOnly=!unassignedOnly;
-   pickupSelection=null;
-   render();
-   const wrap=$("cards").querySelector(".tablewrap");
-   if(wrap)wrap.scrollTop=0;
-   $("onlyFree")?.focus({preventScroll:true});
-  };
-  bar.classList.add("with-free");
-  bar.append(toggle);
- }
+ if(shiftView)jobFilter(bar);
  bar.append(b);
  $("cards").prepend(bar);
 }
@@ -1678,7 +1706,10 @@ async function load(silent=false){if(loadingBookings||(silent&&(sheetDragging||p
   if(next.length===bookings.length&&next.every((b,i)=>{
     const old=bookings[i],keys=Object.keys(b);
     return keys.length===Object.keys(old).length&&keys.every(k=>old[k]===b[k]);
-  })){pickupUnassignedAlerts();pickupContacts();syncMarks(true);return true}
+  })){
+ if(shiftView&&["past","next"].includes(jobScope)&&scopeMinute!==Math.floor(Date.now()/60000))render();
+ else{pickupUnassignedAlerts();pickupContacts()}
+ syncMarks(true);return true}
  }
  bookings=next;refreshPickupFilters();marksScope="";render();if(!silent)say("");return true;}finally{loadingBookings=false}}
 async function uploadEvidence(id,file){const fd=new FormData();fd.append("action","upload_evidence");fd.append("id",id);fd.append("file",file);const r=await fetch(API,{method:"POST",headers:{"apikey":KEY,"Authorization":"Bearer "+token},body:fd});let d={};try{d=await r.json()}catch{}if(!r.ok)throw new Error(d.error||"Không tải được ảnh");return d}
@@ -2368,4 +2399,30 @@ html body #ftApp #ftMain:has(.phoneDesk) .ft-topbar .ft-top-context{display:flex
 html body #ftApp #ftMain:has(.phoneDesk) .ft-topbar .ft-top-context #lastPull{letter-spacing:0!important;white-space:nowrap}
 }
 
+</style><style>html body #ftApp #ftMain #app#app.shift-work #cards #jobScope{width:116px!important;flex:none!important;height:32px!important;min-height:32px!important;box-sizing:border-box;border-radius:8px!important;border:1px solid #cfdcf0!important;background:#fff!important;color:#254979!important;font:600 13px system-ui!important;padding:0 5px!important}
+html body #ftApp #ftMain #app#app.shift-work #cards #jobScope[data-active=true]{background:#184c94!important;color:white!important}
+@media(max-width:900px){
+html body #ftApp #ftMain #app#app.phoneDesk.phoneDesk #metrics button[data-metric]{display:grid!important;grid-template-rows:14px 18px!important;justify-items:center!important;align-items:center!important;align-content:center!important;gap:1px!important;height:42px!important;min-height:42px!important;padding:0!important;line-height:14px!important}
+html body #ftApp #ftMain #app#app.phoneDesk.phoneDesk #metrics button span{font:600 10px/14px system-ui!important;white-space:nowrap}
+html body #ftApp #ftMain #app#app.phoneDesk.phoneDesk #metrics button b{font:700 16px/18px system-ui!important}
+html body #ftApp #ftMain #app#app.phoneDesk.phoneDesk #shiftPanel .shift-bar #fastJob{padding:0 9px!important}
+html body #ftApp #ftMain #app#app.phoneDesk.phoneDesk #cards #deskTools .pickup-actions{gap:4px!important;min-width:0!important}
+html body #ftApp #ftMain #app#app.phoneDesk.phoneDesk #cards #deskTools .pickup-direction{min-width:0!important}
+html body #ftApp #ftMain #app#app.phoneDesk.phoneDesk #cards #deskTools #jobScope{width:109px!important;font-size:12px!important}
+html body #ftApp #ftMain #app#app.phoneDesk.phoneDesk #cards #deskTools .pickup-actions:has(#acceptedCopy),html body #ftApp #ftMain #app#app.phoneDesk.phoneDesk.moreJobs #cards #deskTools .pickup-actions{flex-wrap:wrap!important}
+html body #ftApp #ftMain #app#app.phoneDesk.phoneDesk #cards #deskTools .pickup-actions:has(#acceptedCopy) .pickup-direction,html body #ftApp #ftMain #app#app.phoneDesk.phoneDesk.moreJobs #cards #deskTools .pickup-direction{flex:1 0 55%!important}
+html body #ftApp #ftMain #app#app.phoneDesk #cards .phoneList .desk .jobCard{border-left:3px solid var(--jobAccent,#2563eb)!important}
+html body #ftApp #ftMain #app#app.phoneDesk #cards .phoneList .desk .jobCard[data-tone=sent]{--jobAccent:#159464}
+html body #ftApp #ftMain #app#app.phoneDesk #cards .phoneList .desk .jobCard[data-tone=free]{--jobAccent:#dc3636}
+html body #ftApp #ftMain #app#app.phoneDesk #cards .phoneList .desk .jobCard[data-tone=vip]{--jobAccent:#8b48cf}
+html body #ftApp #ftMain #app#app.phoneDesk #cards .phoneList .desk .jobCard[data-tone=out]{--jobAccent:#ed781c}
+html body #ftApp #ftMain #app#app.phoneDesk #cards .phoneList .desk .jobCard .jobHead{gap:12px}
+html body #ftApp #ftMain #app#app.phoneDesk #cards .phoneList .desk .jobCard button[data-accepted][aria-checked=false]:before{content:none!important}
+html body #ftApp #ftMain #app#app.phoneDesk #cards .phoneList .desk .jobCard button[data-accepted][data-accepted][aria-checked=false]{color:#acbdd2!important;-webkit-text-fill-color:#acbdd2!important;font:600 17px system-ui!important}
+}
+@media(max-width:365px){
+html body #ftApp #ftMain #app#app.phoneDesk.phoneDesk #metrics button span{font-size:9px!important}
+html body #ftApp #ftMain #app#app.phoneDesk.phoneDesk #shiftPanel .shift-bar #fastJob{padding:0 5px!important}
+html body #ftApp #ftMain #app#app.phoneDesk.phoneDesk #cards #deskTools #jobScope{width:97px!important;font-size:11px!important}
+}
 </style></body></html>
