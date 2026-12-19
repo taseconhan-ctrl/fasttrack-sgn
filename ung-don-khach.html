@@ -745,13 +745,25 @@ function setupQuickMode(){
  $("app").classList.add("shift-work");
  $("pickupSetupPane").append($("shiftRule"),panel.lastElementChild);
  toggle.type="button";toggle.id="quickSwitch";
- function update(){
-  toggle.textContent=quickMode?"Bảng":"Gọn";
-  toggle.title=quickMode?"Chuyển sang bảng đầy đủ":"Chuyển sang thẻ gọn";
-  $("app").classList.toggle("quick-mode",quickMode);
- }
- toggle.onclick=()=>{classic=focusJobs=false;quickMode=!quickMode;update();pickupSelection=null;render()};
- bar.append(toggle);update();
+ toggle.setAttribute("aria-controls","cards");
+ toggle.onclick=()=>{
+  const cardsVisible=quickMode||focusJobs;
+  classic=false;focusJobs=false;quickMode=!cardsVisible;
+  pickupSelection=null;
+  const wrap=$("cards").querySelector(".tablewrap");
+  if(wrap)wrap.scrollTop=wrap.scrollLeft=0;
+  render();
+ };
+ bar.append(toggle);updateViewToggle();
+}
+function updateViewToggle(){
+ const cardsVisible=quickMode||focusJobs;
+ const toggle=$("quickSwitch");
+ const title=cardsVisible?"Xem bảng":"Xem thẻ";
+ const label=smallScreen.matches?(cardsVisible?"Bảng":"Thẻ"):title;
+ if(toggle.textContent!==label)toggle.textContent=label;
+ toggle.title=title;toggle.setAttribute("aria-label",title);
+ $("app").classList.toggle("quick-mode",quickMode&&!classic);
 }
 let focusJobs=false,classic=false,lastPull="",knownIds=null;
 const freshJobs=new Map();
@@ -777,8 +789,6 @@ function phoneControls(){
  if(!smallScreen.matches||classic)return;
  $("jobSearch").setAttribute("aria-label",$("app").classList.contains("searchJobs")?"Đóng tìm kiếm":"Tìm đơn");
  if($("findJob").value)$("app").classList.add("searchJobs");
- $("quickSwitch").innerHTML='<svg width="19" height="19" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">'+(quickMode?'<rect x="2" y="3" width="16" height="14" rx="2"/><path d="M2 8H18M2 12H18M8 8V17"/>':'<rect x="2" y="2" width="16" height="6" rx="2"/><rect x="2" y="12" width="16" height="6" rx="2"/>')+'</svg>';
- $("quickSwitch").setAttribute("aria-label",quickMode?"Xem bảng":"Xem thẻ");
  $("fastJob").textContent=focusJobs?"Thoát nhanh":"Nhận nhanh";
  $("acceptedTab").textContent="Đã nhắn ("+$("metrics").querySelector('[data-metric=sent] b').textContent+")";
  $("metrics").querySelector('[data-metric=free]').firstChild.textContent="Chưa NV ";
@@ -894,8 +904,7 @@ function deskSetup(){
 }
 function deskMetrics(){
  scopeMinute=Math.floor(Date.now()/60000);
- $("app").classList.toggle("quick-mode",quickMode&&!classic);
- $("quickSwitch").textContent=quickMode?"Xem bảng":"Xem thẻ";
+ updateViewToggle();
  $("classicJob").textContent=classic?"Bảng mới":"Bảng gốc";
  $("fastJob").setAttribute("aria-pressed",focusJobs);
  $("byPartner").textContent="Đối tác "+(selectedFilters.agency.size||"▾");
@@ -2320,13 +2329,13 @@ html body #ftApp #ftMain #app.shift-work#app #shiftPanel [data-metric=free]{line
 </style><style>
 #jobDay,#jobSearch,#jobMore{display:none!important}
 @media(max-width:900px){
-html body #ftApp #ftMain #app#app.phoneDesk #shiftPanel .shift-bar{display:grid!important;grid-template-columns:minmax(0,1fr) 56px 34px auto 32px 32px;gap:3px!important}
+html body #ftApp #ftMain #app#app.phoneDesk #shiftPanel .shift-bar{display:grid!important;grid-template-columns:minmax(0,1fr) 56px 48px auto 32px 32px;gap:3px!important}
 html body #ftApp #ftMain #app#app.phoneDesk #shiftPanel .shift-bar :is(label[for],#byType,#byPartner,#classicJob,#findJob),html body #ftApp #ftMain #app#app.phoneDesk #cards #deskTools :is(.pickup-day-tabs,#onlyFree,.pickup-export-sheet:not(#acceptedCopy)),html body #ftApp #ftMain #app#app.phoneDesk.foldJobs #metrics,html body #ftApp #ftMain #app#app.phoneDesk.foldJobs:not(.searchJobs) #shiftPanel .shift-bar{display:none!important}
 html body #ftApp #ftMain #app#app.phoneDesk #shiftPanel .shift-bar :is(#jobDay,#jobSearch,#jobMore,#shiftChoice,#quickSwitch,#fastJob){display:flex!important;align-items:center;justify-content:center;box-sizing:border-box;margin:0!important;padding:0 3px!important;font-size:12px!important;width:100%!important;min-width:0!important;height:34px!important;min-height:34px!important}
-html body #ftApp #ftMain #app#app.phoneDesk #shiftPanel .shift-bar #jobDay#jobDay{position:relative;order:-2;background:white;border:1px solid #d6e1f2;border-radius:8px}
-html body #ftApp #ftMain #app#app.phoneDesk #jobDay input{position:absolute;inset:0;width:100%!important;opacity:0;margin:0!important}
+html body #ftApp #ftMain #app#app.phoneDesk #shiftPanel .shift-bar #jobDay#jobDay{position:relative;isolation:isolate;overflow:hidden!important;min-width:0!important;order:-2;background:white;border:1px solid #d6e1f2;border-radius:8px}
+html body #ftApp #ftMain #app#app.phoneDesk #jobDay input{position:absolute;inset:0;box-sizing:border-box!important;min-width:0!important;max-width:100%!important;width:100%!important;min-height:0!important;height:100%!important;padding:0!important;border:0!important;opacity:0;margin:0!important}
 html body #ftApp #ftMain #app#app.phoneDesk #shiftPanel .shift-bar #shiftChoice{order:-3}
-html body #ftApp #ftMain #app#app.phoneDesk #shiftPanel .shift-bar #quickSwitch{font-size:19px!important}
+html body #ftApp #ftMain #app#app.phoneDesk #shiftPanel .shift-bar #quickSwitch#quickSwitch{position:relative;z-index:1;touch-action:manipulation;cursor:pointer;font:650 12px system-ui!important;}
 html body #ftApp #ftMain #app#app.phoneDesk #shiftPanel .shift-bar #fastJob{background:#174b9b!important;color:white!important}
 html body #ftApp #ftMain #app#app.phoneDesk #shiftPanel .shift-bar #fastJob[aria-pressed=true]{background:#087553!important}
 html body #ftApp #ftMain #app#app.phoneDesk.searchJobs #shiftPanel .shift-bar #findJob{display:block!important;order:3;grid-column:1/-1;width:100%!important}
@@ -2382,7 +2391,7 @@ html body #ftApp #ftMain #app#app.phoneDesk #cards .phoneList.mini .jobHead span
 html body #ftApp #ftMain #app#app.phoneDesk #cards .phoneList .desk .jobCard button[data-copy-field].action-used{max-width:78px;white-space:normal!important}
 }
 @media(max-width:365px){
-html body #ftApp #ftMain #app#app.phoneDesk #shiftPanel .shift-bar{grid-template-columns:minmax(0,1fr) 46px 28px auto 28px 28px}
+html body #ftApp #ftMain #app#app.phoneDesk #shiftPanel .shift-bar{grid-template-columns:minmax(0,1fr) 46px 42px auto 28px 28px}
 html body #ftApp #ftMain #app#app.phoneDesk #shiftPanel .shift-bar :is(#shiftChoice,#fastJob){font-size:11px!important}
 html body #ftApp #ftMain #app#app.phoneDesk #cards .phoneList .desk .jobTools button{padding:0 4px!important;font-size:11px!important}
 html body #ftApp #ftMain #app#app.phoneDesk #cards .phoneList .miniHead{grid-template-columns:39px 44px minmax(0,1fr) 62px 36px}
