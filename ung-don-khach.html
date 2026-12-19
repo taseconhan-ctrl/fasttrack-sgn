@@ -1036,12 +1036,12 @@ return (b,contact,channel,account,saved=null)=>{
  const profiles=allStaffProfiles();
  const staff=profiles[actual]||profiles[pickupStaffLabel(actual)]||Object.entries(profiles).find(([key])=>key.toLowerCase()===actual.toLowerCase())?.[1];
  const who=staff?.name||actual.normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[đĐ]/g,'D');
- const names=[b.guest_name.replace(/\s*\(?\+\s*\d+\)?\s*$/,'').trim()].filter(Boolean);
+ const names=[pickupGuestName(b.guest_name)].filter(Boolean);
  const booking={names,pax:pickupGuestCount(b),order:b.order_id,flight:b.flight,time:timeText(b.service_time),date:b.service_date.split('-').reverse().join('/'),agency:b.agency,service:b.service_type,raw:contact.priority?"ƯTCK":""};
  const englishBody=()=>(refundEligible(booking)?refundBody:bodyEnglish)(booking,who,staff?.phone||"","+84 866624188");
  if(channel==="copy"){
   if(saved){
-   booking.names=saved.names;
+   booking.names=saved.names.map(pickupGuestName).filter(Boolean);
    if(isDomestic(saved))booking.service+=" Quốc nội";
    booking.tickets=Array.isArray(saved.tickets)?saved.tickets:[];
    booking.raw+=/ưu tiên check.?in|priority check.?in|ƯTCK/i.test(saved.service||"")?" ƯTCK":"";
@@ -1054,7 +1054,7 @@ return (b,contact,channel,account,saved=null)=>{
   }
   return out;
  }
- const body=isPartner(booking)?bodyVietnamese(booking,staff?.vnName||actual):englishBody();
+ const body=showVietnameseCopy(b)?bodyVietnamese(booking,staff?.vnName||actual):englishBody();
  if(channel==="wa"&&/^[1-9]\d{7,14}$/.test(contact.phone||""))return "https://wa.me/"+contact.phone+"?text="+encodeURIComponent(body);
  if(channel==="mail"&&/^[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}$/i.test(contact.email||""))return gmailLink(contact.email,gmailBookingSubject(booking,"Fast Track SGN"),body);
  throw Error("Booking chưa có liên hệ hợp lệ.");
@@ -1082,9 +1082,15 @@ function copyFields(b){
  return pickupCompose(b,{priority:!!(sameContact(b,hit)&&hit.priority)},"copy",profile,copySource(b));
 }
 function importantAgency(b){return pickupCompose(b,null,"partner",null)}
+function pickupGuestName(value){
+ const name=String(value||"").normalize("NFC").replace(/\s*\(?\+\s*\d+\)?\s*$/,"").trim();
+ // Keep nationality annotations out of both language detection and guest greetings.
+ const clean=name.replace(/(?:^|[\s_.,;:|/([–—-]+)(?:q\.?\s*t\.?|qu[oố]c\s*t[iị]ch|nationality)(?=$|[^\p{L}]).*$/isu,"").trim();
+ return clean.replace(/\s*\(?\+\s*\d+\)?\s*$/,"").trim();
+}
 function showVietnameseCopy(b){
  if(!importantAgency(b))return false;
- const name=String(b.guest_name||"").normalize("NFC").replace(/\s*\(?\+\s*\d+\)?\s*$/,"").trim().toLowerCase();
+ const name=pickupGuestName(b.guest_name).toLowerCase();
  const words=name.match(/\p{L}+/gu)||[];
  if(words.length<2)return false;
  if(/[ăâđêôơưạảấầẩẫậắằẳẵặẹẻẽếềểễệỉịọỏốồổỗộớờởỡợụủứừửữựỳỵỷỹ]/u.test(name))return true;
