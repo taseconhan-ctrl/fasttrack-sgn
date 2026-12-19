@@ -1708,7 +1708,30 @@ function pickupSort(rows){if(shiftView&&selectedShift){const day=$("dateFilter")
 if(shiftView){deskMetrics();phoneControls();if(!classic)return deskRender(list,previousScroll,previousScrollTop)}
 $("cards").innerHTML=list.length?(quickMode?'<div class="tablewrap quick-list"><table class="quick-table"><tbody>':'<div class="tablewrap"><div class="table-scale"><table class="worktable"><colgroup><col style="width:110px"><col style="width:72px"><col style="width:96px"><col style="width:82px"><col style="width:210px"><col style="width:80px"><col style="width:190px"><col style="width:110px"><col style="width:150px"><col style="width:58px"><col data-duty-hidden style="width:200px"><col style="width:112px"><col style="width:145px"><col style="width:150px">'+(shiftView?'<col style="width:88px">':'')+'</colgroup><thead><tr><th>Agency</th><th>Ống/Bãi</th><th>ETA</th><th>Flight</th><th>Họ tên khách</th><th>Giờ</th><th>Loại dịch vụ</th><th>Order</th><th>NV phụ trách</th><th>Ảnh</th><th data-duty-hidden>NS trực</th><th>Ngày</th><th>Liên hệ</th><th>Copy</th>'+(shiftView?'<th>Trạng thái</th>':'')+'</tr></thead><tbody>')+list.map(b=>{const status=b.status||"Chưa phân công",mine=b.pickup_staff===profile.full_name;let buttons="";if(b.source_conflict&&roleCanManage())buttons+='<button class="secondary" data-resolve-source="'+b.id+'">Rà soát</button>';if(status==="Đang đón"&&mine){buttons+='<button data-finish="'+b.id+'" data-status="Đã đón">Đã gặp</button><button class="danger" data-finish="'+b.id+'" data-status="Không gặp khách">Không gặp</button>'}const badge=status==="Đã đón"?"good":status==="Đang đón"?"warn":status==="Không gặp khách"?"bad":"";const agencyKey=String(b.agency||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/đ/gi,"d").toUpperCase();const typeKey=String(serviceLabel(b)||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toUpperCase();const rowColor=b.is_extra_booking===true?"extra":/NGOAI\s*GIAO/.test(agencyKey)?"diplomatic":/URBOX|TO QUA|TO HOA/.test(agencyKey)?"urbox":/LINKCARE/.test(agencyKey)?"linkcare":/FOCUS/.test(agencyKey)?"focus":/\b(FULL|VIP|BUSINESS)\b|THUONG\s*GIA/.test(typeKey)?"full":"";if(quickMode)return quickRow(b,rowColor);return '<tr data-row-id="'+esc(b.id)+'" class="'+(shiftView&&isAccepted(b)?"marked-done ":"")+(rowColor?"pickup-color-"+rowColor:"")+(status==="Đã đón"?" pickup-completed":"")+'"><td data-label="Agency">'+esc(pickupAgencyLabel(b.agency))+'</td><td data-label="Ống/Bãi"><input type="text" class="gate-input" data-ps="'+(String(b.parking_gate||"").trim().toUpperCase()==="PS")+'" data-gate="'+esc(b.id)+'" value="'+esc(b.parking_gate||"")+'" aria-label="Ống/Bãi" placeholder="—" autocomplete="off"></td><td class="eta-cell" data-label="ETA"><input class="eta-input" type="text" inputmode="numeric" maxlength="5" placeholder="HH:MM" pattern="[0-2][0-9]:[0-5][0-9]" value="'+esc(timeText(b.estimated_arrival_time||""))+'" data-eta="'+b.id+'" aria-label="ETA giờ phút" title="Nhập giờ dự kiến đáp (HH:MM)"></td><td data-label="Flight"><input type="text" class="pickup-flight-input" data-flight-edit="'+esc(b.id)+'" value="'+esc(b.flight||"")+'" aria-label="Chuyến bay" autocomplete="off" autocapitalize="characters" spellcheck="false"></td><td class="guest-cell" data-label="Họ tên khách">'+esc(b.guest_name||"Chưa có tên")+'</td><td data-label="Giờ"><input type="text" inputmode="numeric" maxlength="5" placeholder="HH:MM" pattern="[0-2][0-9]:[0-5][0-9]" class="pickup-time-input" data-service-time="'+esc(b.id)+'" value="'+esc(timeText(b.service_time||""))+'" aria-label="Giờ bay"></td><td data-label="Loại dịch vụ">'+esc(serviceLabel(b)||"—")+shiftTimeNote(b)+'</td><td data-label="Order"><span class="sgn-order">'+esc(b.order_id||"—")+'<a class="sgn-order-link" hidden target="_blank" rel="noopener noreferrer" title="Mở Taseco" aria-label="Mở Taseco '+esc(b.order_id)+'"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12 12 4M4 4h8v8"/></svg></a></span></td><td data-label="NV phụ trách">'+esc(pickupStaffLabel(b.responsible_staff)||"Chưa phân công")+'</td><td class="photo-cell" data-label="Ảnh"><button type="button" class="photo-mini" title="Chụp / thêm / xem ảnh booking" data-evidence="'+b.id+'" aria-label="Thêm ảnh">📷</button></td><td data-label="NS trực">'+esc(pickupStaffLabel(b.pickup_staff)||"—")+'</td><td data-label="Ngày">'+esc(b.service_date||"—")+'</td><td data-label="Liên hệ"><div class="sgn-contact">—</div></td><td data-label="Copy">'+pickupCopyButtons(b)+'</td>'+(shiftView?'<td data-label="Trạng thái">'+acceptedButton(b)+'</td>':'')+'</tr>'}).join("")+'</tbody></table></div>'+(quickMode?'':'</div>'):'<div class="empty">Không có booking phù hợp với bộ lọc.</div>';const wrap=$("cards").querySelector(".tablewrap");if(wrap){wrap.scrollLeft=previousScroll;wrap.scrollTop=previousScrollTop;}const table=$("cards").querySelector(".worktable");if(table){pickupArrange(table);pickupBindMove(table)}applySheetWidths();if(table)pickupSheetUI(table);pickupGuestTotal(list);pickupExportButton(list);pickupContacts();pickupDateTabs();syncMarks();if(shiftView)bindCompactScroll(wrap);pickupFitFrame();if(wrap){wrap.scrollLeft=previousScroll;wrap.scrollTop=previousScrollTop;requestAnimationFrame(()=>{if(!wrap.isConnected)return;pickupFitFrame();wrap.scrollLeft=previousScroll;wrap.scrollTop=previousScrollTop;});}}
 async function loadStaffAdmin(){const d=await adminCall("list");$("staffAdminContent").innerHTML=(d.staff||[]).map(st=>'<div class="booking" style="margin:10px 0"><div class="booking-top"><div><b>'+esc(st.full_name)+'</b><div class="sub">'+esc(st.username)+' · '+(st.account_id?"Đã có tài khoản":"Chưa có tài khoản")+'</div></div><span class="tag '+(st.active?"good":"bad")+'">'+(st.active?"Đang hoạt động":"Đã khóa")+'</span></div><div class="toolbar" style="grid-template-columns:1fr 1fr;margin-top:10px"><div class="field"><label>Vai trò</label><select data-role="'+st.id+'" '+(st.username===profile.username?"disabled":"")+'><option value="staff" '+(st.role==="staff"?"selected":"")+'>Nhân viên</option><option value="manager" '+(st.role==="manager"?"selected":"")+'>Quản lý</option><option value="admin" '+(st.role==="admin"?"selected":"")+'>Quản trị viên</option></select></div><div class="field"><label>PIN mới (4 số)</label><input data-pin="'+st.id+'" type="password" inputmode="numeric" maxlength="4" pattern="[0-9]{4}" placeholder="Nhập PIN"></div></div><div class="card-actions"><button data-account="'+st.id+'">'+(st.account_id?"Đặt lại PIN":"Tạo tài khoản")+'</button><button class="secondary" data-active="'+st.id+'" data-value="'+(!st.active)+'" '+(st.username===profile.username&&!st.active?"disabled":"")+'>'+(st.active?"Khóa tài khoản":"Mở tài khoản")+'</button></div></div>').join("")}
-async function load(silent=false){if(loadingBookings||(silent&&(sheetDragging||pickupPinch||pickupTouchActive))||(silent&&Date.now()-sheetLastScroll<800)||(silent&&($("cards").contains(document.activeElement)&&document.activeElement.matches("input,select,textarea"))))return;loadingBookings=true;try{if(!silent)say("Đang tải dữ liệu…");const d=await call("list");const next=uniquePickupRows(d.bookings||[]);deskSync(next);
+const serverClock=document.createElement("time");
+if(!shiftView){
+ serverClock.id="pickupServerClock";
+ serverClock.textContent="Đồng bộ --:--:--";
+ document.querySelector(".ft-topbar").append(serverClock);
+}
+const sgnClock=new Intl.DateTimeFormat("vi-VN",{timeZone:"Asia/Ho_Chi_Minh",hourCycle:"h23",hour:"2-digit",minute:"2-digit",second:"2-digit"});
+function showServerSync(stamp){
+ if(shiftView)return;
+ const ms=typeof stamp==="string"?Date.parse(stamp):NaN;
+ if(!Number.isFinite(ms)){
+  serverClock.dataset.stale="true";
+  serverClock.title="Chưa cập nhật được giờ máy chủ";
+  serverClock.textContent=serverClock.dateTime?"⚠ Đồng bộ "+sgnClock.format(new Date(serverClock.dateTime)):"Chưa đồng bộ";
+  return;
+ }
+ serverClock.dateTime=stamp;
+ delete serverClock.dataset.stale;
+ serverClock.textContent="Đồng bộ "+sgnClock.format(ms);
+ serverClock.title="Lần tải danh sách thành công từ máy chủ · "+new Date(ms).toLocaleString("vi-VN",{timeZone:"Asia/Ho_Chi_Minh"})+" (GMT+7)";
+}
+async function load(silent=false){if(loadingBookings||(silent&&(sheetDragging||pickupPinch||pickupTouchActive))||(silent&&Date.now()-sheetLastScroll<800)||(silent&&($("cards").contains(document.activeElement)&&document.activeElement.matches("input,select,textarea"))))return;loadingBookings=true;try{if(!silent)say("Đang tải dữ liệu…");const d=await call("list");
+ if(!Array.isArray(d?.bookings)||d.ok===false)throw Error("Máy chủ chưa trả về danh sách hợp lệ.");
+ const next=uniquePickupRows(d.bookings);deskSync(next);
  if(silent){
   if(sheetDragging||pickupPinch||pickupTouchActive||Date.now()-sheetLastScroll<800||
     ($("cards").contains(document.activeElement)&&document.activeElement.matches("input,select,textarea")))return;
@@ -1718,9 +1741,10 @@ async function load(silent=false){if(loadingBookings||(silent&&(sheetDragging||p
   })){
  if(shiftView&&["past","next"].includes(jobScope)&&scopeMinute!==Math.floor(Date.now()/60000))render();
  else{pickupUnassignedAlerts();pickupContacts()}
- syncMarks(true);return true}
+ syncMarks(true);showServerSync(d.server_time);return true}
  }
- bookings=next;refreshPickupFilters();marksScope="";render();if(!silent)say("");return true;}finally{loadingBookings=false}}
+ bookings=next;refreshPickupFilters();marksScope="";render();showServerSync(d.server_time);if(!silent)say("");return true;
+ }catch(error){showServerSync(null);throw error}finally{loadingBookings=false}}
 async function uploadEvidence(id,file){const fd=new FormData();fd.append("action","upload_evidence");fd.append("id",id);fd.append("file",file);const r=await fetch(API,{method:"POST",headers:{"apikey":KEY,"Authorization":"Bearer "+token},body:fd});let d={};try{d=await r.json()}catch{}if(!r.ok)throw new Error(d.error||"Không tải được ảnh");return d}
 async function showEvidence(id){evidenceBookingId=id;$("evidenceUpload").hidden=true;$("evidenceContent").textContent="Đang tải ảnh…";$("evidenceFile").value="";$("evidenceLibrary").value="";$("evidenceFile").dataset.source="";$("evidenceSelected").textContent="Chưa chọn ảnh.";$("evidenceDialog").showModal();const d=await call("list_evidence",{id});$("evidenceContent").innerHTML=(d.evidence||[]).map(x=>'<div class="history-row"><a href="'+esc(x.signed_url)+'" target="_blank" rel="noopener"><img src="'+esc(x.signed_url)+'" alt="Ảnh minh chứng" style="display:block;max-width:100%;max-height:220px;object-fit:contain;border-radius:8px;margin-bottom:6px"></a><b>'+esc(x.staff_name)+'</b> · '+esc(new Date(x.created_at).toLocaleString("vi-VN"))+'<div class="sub">'+esc(x.original_filename)+'</div></div>').join("")||'<p class="sub">Chưa có ảnh minh chứng cho booking này.</p>'}
 function openEdit(b){editing=b;$("editArrival").value=b.estimated_arrival_time||"";$("editGate").value=b.parking_gate||"";$("editFlight").value=b.flight||"";$("editGuest").value=b.guest_name||"";$("editAgency").value=b.agency||"";$("editTime").value=b.service_time||"";$("editType").value=b.service_type||"";$("editOrder").value=b.order_id||"";$("editDialog").showModal()}
@@ -1812,13 +1836,13 @@ async function pickupRefreshList(relay=null){contactCache.clear();
   // A background refresh might have started just before Taseco finished.
   for(let i=0;loadingBookings&&i<300;i++)await new Promise(resolve=>setTimeout(resolve,100));
   if(!await load())throw new Error("Danh sách đang tải. Vui lòng thử lại.");
-  const time=new Date().toLocaleTimeString("vi-VN",{hour12:false});
+  const time=shiftView?lastPull:serverClock.dateTime&&!serverClock.dataset.stale?sgnClock.format(new Date(serverClock.dateTime)):"";
   if(relay&&!relay.ok){
    b.textContent="!";pickupRefreshLabel("Chưa đồng bộ Taseco");
    say((relay.message||"Chưa đồng bộ được Taseco.")+" Đã tải lại danh sách hiện có.");
   }else{
    b.textContent="✓";
-   pickupRefreshLabel((relay?"Đã đồng bộ Taseco lúc ":"Đã cập nhật ")+time);
+   pickupRefreshLabel((relay?"Đã đồng bộ Taseco":"Đã cập nhật")+(time?" lúc "+time:""));
    if(relay)say((relay.message||"Đồng bộ Taseco thành công")+". Đã tải lại danh sách.");
   }
  }catch(e){
@@ -2433,5 +2457,13 @@ html body #ftApp #ftMain #app#app.phoneDesk #cards .phoneList .desk .jobCard but
 html body #ftApp #ftMain #app#app.phoneDesk.phoneDesk #metrics button span{font-size:9px!important}
 html body #ftApp #ftMain #app#app.phoneDesk.phoneDesk #shiftPanel .shift-bar #fastJob{padding:0 5px!important}
 html body #ftApp #ftMain #app#app.phoneDesk.phoneDesk #cards #deskTools #jobScope{width:97px!important;font-size:11px!important}
+}
+</style><style>
+html body #ftApp #ftMain .ft-topbar #pickupServerClock{display:block!important;flex:none!important;margin-left:auto!important;white-space:nowrap;color:white!important;font:400 13px/1.25 system-ui,sans-serif!important;letter-spacing:0!important;font-variant-numeric:tabular-nums!important}
+html body #ftApp #ftMain .ft-topbar #pickupServerClock[data-stale]{color:#ffe7a6!important}
+@media(max-width:900px){
+ html body #ftApp #ftMain .ft-topbar:has(#pickupServerClock){flex-wrap:nowrap!important;gap:6px!important}
+ html body #ftApp #ftMain .ft-topbar #pickupServerClock{font-size:11px!important}
+ html body #ftApp #ftMain .ft-topbar:has(#pickupServerClock) .ft-top-context{flex:1 1 0!important}
 }
 </style></body></html>
