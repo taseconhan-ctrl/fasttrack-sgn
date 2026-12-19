@@ -755,6 +755,104 @@ function setupQuickMode(){
 }
 let focusJobs=false,classic=false,lastPull="",knownIds=null;
 const freshJobs=new Map();
+function phoneSetup(bar){
+ bar.insertAdjacentHTML("beforeend",'<label id="jobDay"><span></span><input type="date" aria-label="Ngày nhận đơn"></label><button id="jobSearch" aria-label="Tìm đơn"><svg width="18" height="18" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" fill="none"><circle cx="10" cy="10" r="7"/><path d="M15 15L22 22"/></svg></button><button id="jobMore" aria-label="Tùy chọn" aria-expanded="false">•••</button>');
+ $("jobDay").querySelector("input").onchange=e=>{
+  if(!e.target.value)return;
+  $("dateFilter").value=e.target.value;$("dateFilter").dispatchEvent(new Event("change"));render();
+ };
+ $("jobMore").onclick=()=>{
+  const open=$("app").classList.toggle("moreJobs");$("jobMore").setAttribute("aria-expanded",open);
+ };
+ $("jobSearch").onclick=()=>{
+  const open=$("app").classList.toggle("searchJobs");
+  $("jobSearch").setAttribute("aria-label",open?"Đóng tìm kiếm":"Tìm đơn");if(open)$("findJob").focus();else{$("findJob").value="";$("findJob").dispatchEvent(new Event("input"))}
+ };
+}
+function phoneControls(){
+ const day=$("dateFilter").value;
+ $("jobDay").querySelector("input").value=day;
+ $("jobDay").querySelector("span").textContent=day?day.slice(5).split("-").reverse().join("/"):"Ngày";
+ $("app").classList.toggle("phoneDesk",smallScreen.matches&&!classic);
+ if(!smallScreen.matches||classic)return;
+ $("jobSearch").setAttribute("aria-label",$("app").classList.contains("searchJobs")?"Đóng tìm kiếm":"Tìm đơn");
+ if($("findJob").value)$("app").classList.add("searchJobs");
+ $("quickSwitch").textContent=quickMode?"☷":"▤";
+ $("quickSwitch").setAttribute("aria-label",quickMode?"Xem bảng":"Xem thẻ");
+ $("fastJob").textContent=focusJobs?"Thoát nhanh":"Nhận nhanh";
+ $("acceptedTab").textContent="Đã nhận ("+$("metrics").querySelector('[data-metric=sent] b').textContent+")";
+ $("metrics").querySelector('[data-metric=free]').firstChild.textContent="Chưa NV ";
+ for(const opt of $("shiftChoice").options)if(opt.value)opt.textContent=opt.value+" · "+shiftHours[opt.value].map(h=>String(h%24).padStart(2,"0")).join("–");
+}
+function phoneList(wrap,list,mode){
+ const table=wrap.querySelector("table"),compact=mode==="wide";
+ wrap.className="tablewrap deskWrap phoneList"+(compact?" mini":"");
+ table.tHead.innerHTML='<tr><th colspan="10"><div class="miniHead"><span>Giờ</span><span>Chuyến</span><span>Khách hàng</span><span>Tác vụ</span><span>✓</span></div></th></tr>';
+ const free=list.filter(noAssignedStaff).length;
+ const openRow=(row,value)=>{
+  row.classList.toggle("expanded",value);
+  row.querySelector(".guestTap").setAttribute("aria-expanded",value);
+ };
+ for(const [i,row] of Array.from(table.tBodies[0].rows).entries()){
+  const b=list[i],q=sel=>row.querySelector(sel),box=document.createElement("td");
+  box.colSpan=10;
+  const line=(name,...items)=>{
+   const d=document.createElement("div");d.className=name;d.append(...items.filter(Boolean));return d;
+  };
+  if(free&&!acceptedOnly&&(i===0||i===free))box.append(line("jobGroup"+(i?"":" urgent"),i?"Theo giờ phục vụ · "+(list.length-free):"Chưa có nhân viên · "+free));
+  const name=q(".person b"),guest=line("guestTap",name,q(".person em"));
+  guest.setAttribute("role","button");guest.tabIndex=0;guest.setAttribute("aria-expanded","false");
+  const ref=line("orderTap",...q(".ref").childNodes);
+  const head=line("jobHead",q(".when b"),q(".flight button"),q(".product span"));
+  const identity=line("jobIdentity",guest,ref);
+  const meta=line("jobMeta",q(".partner").textContent,line("jobOwner",q(".owner").textContent));
+  const timing=line("jobTiming",q(".shift-note"),q(".when label"));
+  const notes=line("jobNotes",...row.querySelectorAll(".person small"));
+  const status=q("details"),tick=q("[data-accepted]");
+  const tools=line("jobTools",q(".sgn-copy"),q(".sgn-contact"),tick);
+  const warning=q(".missing");
+  const state=status.querySelector("summary").textContent;
+  if(["Cần xử lý","Đã phản hồi"].includes(state)){
+   const label=document.createElement("small");label.className="issue";label.textContent=state;notes.append(label);
+  }
+  const detail=line("jobDetail",b.service_type+" · "+b.service_date.split("-").reverse().join("/"),status);
+  const card=line("jobCard",head,identity,meta,notes,timing,tools,warning,detail);
+  if(compact){
+   const shortcut=line("shortcuts");
+   for(const [label,title,selector] of [["⧉","Sao chép nội dung","[data-copy-field=en],[data-copy-field=vi]"],["✉︎","Liên hệ","[data-contact=wa],[data-contact=zalo],[data-contact=mail]"]]){
+    const btn=document.createElement("button");btn.textContent=label;btn.setAttribute("aria-label",title);
+    btn.onclick=()=>{const target=q(selector);if(target){
+     target.click();
+     if(selector.includes("copy"))openRow(row,true);
+    }else openRow(row,true)};
+    shortcut.append(btn);
+   }
+   card.prepend(line("miniHead",head.children[0],head.children[1],guest,shortcut,tick));
+  }
+  box.append(card);row.replaceChildren(box);
+  row.onclick=e=>{if(suppressTap){suppressTap=false;return}if(!e.target.closest("button,a,input,label,details,.jobGroup"))openRow(row,!row.classList.contains("expanded"))};
+  guest.onkeydown=e=>{if(["Enter"," "].includes(e.key)){e.preventDefault();guest.click()}};
+  let timer,start,suppressTap=false;
+  function cancel(){clearTimeout(timer)}
+  row.addEventListener("touchstart",e=>{
+   cancel();suppressTap=false;start=e.touches[0];
+   if(!e.target.closest("input,button,a,details,label"))timer=setTimeout(()=>{suppressTap=true;openRow(row,true);status.open=true},550);
+  },{passive:true});
+  row.ontouchmove=cancel;row.ontouchcancel=cancel;
+  row.ontouchend=e=>{
+   cancel();const end=e.changedTouches[0];
+   if(start&&Math.abs(end.clientY-start.clientY)<28&&Math.abs(end.clientX-start.clientX)>60){status.open=end.clientX<start.clientX;openRow(row,status.open)}
+  };
+ }
+ let last=0;
+ wrap.addEventListener("scroll",()=>{
+  const top=wrap.scrollTop;
+  if(top<18||top<last-8)$("app").classList.remove("foldJobs");
+  else if(top>85&&top>last+8&&wrap.scrollHeight-top-wrap.clientHeight>100)$("app").classList.add("foldJobs");
+  if(Math.abs(top-last)>8)last=top;
+ },{passive:true});
+}
+
 function deskSetup(){
  const fit=()=>{
   const el=$("cards").querySelector(".deskWrap");
@@ -766,7 +864,7 @@ function deskSetup(){
  const bar=$("shiftPanel").querySelector(".shift-bar");
  bar.insertAdjacentHTML("beforeend",'<input type="search" id="findJob" placeholder="Tìm khách, chuyến, mã đơn…" aria-label="Tìm đơn"><button id="byPartner">Đối tác ▾</button><button id="byType">Dịch vụ ▾</button><button id="fastJob" aria-pressed="false">Nhận nhanh</button><button id="classicJob">Bảng gốc</button><small id="lastPull"></small>');
  $("shiftPanel").insertAdjacentHTML("afterbegin",'<div id="metrics"></div>');
- if(smallScreen.matches)document.querySelector(".ft-top-context b").after($("lastPull"));
+ phoneSetup(bar);if(smallScreen.matches)document.querySelector(".ft-top-context b").after($("lastPull"));
  $("findJob").oninput=e=>{$("search").value=e.target.value;$("search").dispatchEvent(new Event("input"))};
  $("search").addEventListener("input",()=>{$("findJob").value=$("search").value});
  $("byPartner").onclick=()=>$("agencyFilter").click();
@@ -788,7 +886,9 @@ function deskSetup(){
   pickupDirection=["arrival","departure"].includes(k)?k:"all";
   render();
  };
- smallScreen.addEventListener("change",()=>{if(!classic){quickMode=smallScreen.matches;render()}});
+ smallScreen.addEventListener("change",()=>{classic=false;quickMode=smallScreen.matches;
+ for(const opt of $("shiftChoice").options)if(opt.value)opt.textContent=opt.value+" · "+shiftHours[opt.value].map(h=>String(h%24).padStart(2,"0")+":00").join(" – ");
+ $("fastJob").textContent="Nhận nhanh";$("acceptedTab").textContent="ĐƠN ĐÃ NHẬN";render()});
 }
 function deskMetrics(){
  $("app").classList.toggle("quick-mode",quickMode&&!classic);
@@ -842,10 +942,15 @@ function deskRender(list,x,y){
  const line=document.createElement("div");line.id="deskTools";
  line.append(cards.querySelector(".pickup-day-tabs"),cards.querySelector(".pickup-actions"));
  cards.prepend(line);
+ if(smallScreen.matches){
+  const mobile=cards.querySelector(".deskWrap");
+  if(!y)$("app").classList.remove("foldJobs");
+  if(mobile)phoneList(mobile,list,mode);
+ }
  pickupContacts();syncMarks();
  const wrap=cards.querySelector(".deskWrap");
  if(wrap){
-  wrap.scrollTop=y;wrap.scrollLeft=x;
+  wrap.scrollTop=y;wrap.scrollLeft=x;if(smallScreen.matches)return;
   let start;
   wrap.ontouchstart=e=>{start=e.touches[0]};
   wrap.ontouchend=e=>{const end=e.changedTouches[0],d=e.target.closest("tr")?.querySelector("details");if(start&&d&&mode!=="wide"&&Math.abs(end.clientY-start.clientY)<30&&Math.abs(end.clientX-start.clientX)>65)d.open=end.clientX<start.clientX};
@@ -1259,6 +1364,7 @@ function paintContact(row,b,c){
    const btn=document.createElement("button");
    btn.type="button";btn.dataset.contact=kind;if(shiftView&&actionDone(b,"open-"+kind)){btn.classList.add("action-used");btn.title="Đã mở liên hệ, chưa xác nhận gửi"}btn.textContent=(c.marks?.[kind]==="sent"?"✓ ":c.marks?.[kind]?"! ":"")+title;
    btn.setAttribute("aria-label",(kind==="zalo"?"Mở ":"Soạn ")+title+" · "+b.order_id);
+   if(row.closest(".phoneList")&&kind==="wa")btn.textContent=btn.textContent.replace("WhatsApp","WA");
    box.append(btn);
   }
  }
@@ -1267,7 +1373,18 @@ function paintContact(row,b,c){
  const missing=row.querySelector(".missing");
  if(missing){
   if(!box.children.length)box.textContent="";
-  missing.textContent=sameContact(b,c)?[!c.phone&&!c.zalo?"Thiếu SĐT":"",!c.email?"Thiếu email":""].filter(Boolean).join(" · "):contactCache.has(String(b.id))?"Chưa xác minh":"Đang tải…";
+  const mobileRow=row.closest(".phoneList");
+  if(mobileRow){
+   const action=row.querySelector(".shortcuts button:last-child"),first=box.querySelector("[data-contact]");
+   if(action){
+    action.textContent=({wa:"WA",mail:"Mail",zalo:"Zalo"})[first?.dataset.contact]||"…";
+    action.setAttribute("aria-label",first?.getAttribute("aria-label")||"Xem chi tiết liên hệ");
+   }
+   if(sameContact(b,c)&&!c.email&&first){
+    const icon=document.createElement("span");icon.className="absentMail";icon.textContent="✉︎";icon.title="Thiếu email";icon.setAttribute("aria-label","Thiếu email");box.append(icon);
+   }
+  }
+  missing.textContent=sameContact(b,c)?[!c.phone&&!c.zalo?"Thiếu SĐT":"",!c.email&&!row.closest(".phoneList")?"Thiếu email":""].filter(Boolean).join(" · "):contactCache.has(String(b.id))?"Chưa xác minh":"Đang tải…";
  }
 }
 function renderHandover(rows,byId){
@@ -1549,9 +1666,9 @@ function pickupExportButton(list){const b=document.createElement("button");b.typ
  bar.append(b);
  $("cards").prepend(bar);
 }
-function pickupSort(rows){if(shiftView&&selectedShift){const day=$("dateFilter").value;return [...rows].sort((a,b)=>shiftMinutes(a,day)-shiftMinutes(b,day)||String(a.flight).localeCompare(String(b.flight))||String(a.order_id).localeCompare(String(b.order_id)))}const time=b=>{const m=String(b.service_time||"").trim().match(/^(\d{1,2}):(\d{2})/);return m&&+m[1]<24&&+m[2]<60?+m[1]*60+ +m[2]:1440};const flight=b=>String(b.flight||"").toUpperCase().replace(/\s+/g,"")||String(b.id);const group=b=>JSON.stringify([b.service_date,flight(b)]);const mins=new Map();for(const b of rows)mins.set(group(b),Math.min(mins.get(group(b))??1440,time(b)));return [...rows].sort((a,b)=>String(a.service_date||"").localeCompare(String(b.service_date||""))||mins.get(group(a))-mins.get(group(b))||flight(a).localeCompare(flight(b))||time(a)-time(b)||String(a.order_id||"").localeCompare(String(b.order_id||"")))} let pickupAlertShown=false;function pickupAlertToast(count){if(pickupAlertShown||!count)return;pickupAlertShown=true;const t=document.createElement("aside");t.id="pickupAlertToast";t.setAttribute("role","status");t.style.cssText="position:fixed;top:60px;right:12px;width:min(310px,calc(100vw - 24px));z-index:9999;background:#fff7ed;color:#9a3412;border:1px solid #fdba74;border-radius:8px;padding:12px;box-shadow:0 4px 18px #0002;font-size:13px";const title=document.createElement("strong");title.textContent="⚠ "+count+" booking chưa có NV nhận việc";const msg=document.createElement("div");msg.textContent="Còn dưới 12 tiếng trước giờ bay";const view=document.createElement("button");view.type="button";view.textContent="Xem danh sách";view.onclick=()=>{const p=$("pickupUnassignedAlert");p.open=true;p.scrollIntoView({block:"nearest"});t.remove()};const close=document.createElement("button");close.type="button";close.textContent="×";close.setAttribute("aria-label","Đóng cảnh báo");close.style.cssText="float:right;min-width:24px";close.onclick=()=>t.remove();t.append(close,title,msg,view);document.body.append(t);setTimeout(()=>t.remove(),12000);}function pickupUnassignedAlerts(){const panel=$("pickupUnassignedAlert");const now=Date.now();const rows=(shiftView?filtered():bookings).filter(b=>{if(!isArrivalBooking(b)||["Đã đón","Không gặp khách"].includes(b.status))return false;if(!noAssignedStaff(b))return false;const t=timeText(b.service_time);if(!/^\d{4}-\d{2}-\d{2}$/.test(String(b.service_date))||!/^([01]\d|2[0-3]):[0-5]\d$/.test(t))return false;const ms=Date.parse(b.service_date+"T"+t+":00+07:00")-now;return ms>=0&&ms<43200000;});panel.hidden=!rows.length;pickupAlertToast(rows.length);$("pickupUnassignedTitle").textContent=shiftView?rows.length+" đơn đón chưa có NV · Còn dưới 12 giờ":"⚠ "+rows.length+" booking còn dưới 12 giờ chưa có NV nhận việc";$("pickupUnassignedList").innerHTML=pickupSort(rows).map(b=>'<div style="padding:5px 0;border-top:1px solid #fed7aa">'+esc(b.order_id||"—")+' · '+esc(b.flight||"—")+' · '+esc(b.service_date)+" "+esc(timeText(b.service_time))+' · '+esc(b.agency||"—")+'</div>').join("");}function render(){readCopyHistory();pickupUnassignedAlerts();pickupLoadLayout();const previousScroll=$("cards").querySelector(".tablewrap")?.scrollLeft||0;const previousScrollTop=$("cards").querySelector(".tablewrap")?.scrollTop||0;const list=pickupSort(filtered().filter(b=>[...pickupColumnFilters].every(([k,v])=>pickupFilterValue(b,k).toLowerCase().includes(v))));if(shiftView&&!acceptedOnly)list.sort((a,b)=>Number(noAssignedStaff(b))-Number(noAssignedStaff(a)));$("total").textContent=list.length;$("pending").textContent=list.filter(b=>["Chưa phân công","Đã phân công"].includes(b.status)).length;$("working").textContent=list.filter(b=>b.status==="Đang đón").length;$("done").textContent=list.filter(b=>["Đã đón","Không gặp khách"].includes(b.status)).length;
+function pickupSort(rows){if(shiftView&&selectedShift){const day=$("dateFilter").value;return [...rows].sort((a,b)=>shiftMinutes(a,day)-shiftMinutes(b,day)||String(a.flight).localeCompare(String(b.flight))||String(a.order_id).localeCompare(String(b.order_id)))}const time=b=>{const m=String(b.service_time||"").trim().match(/^(\d{1,2}):(\d{2})/);return m&&+m[1]<24&&+m[2]<60?+m[1]*60+ +m[2]:1440};const flight=b=>String(b.flight||"").toUpperCase().replace(/\s+/g,"")||String(b.id);const group=b=>JSON.stringify([b.service_date,flight(b)]);const mins=new Map();for(const b of rows)mins.set(group(b),Math.min(mins.get(group(b))??1440,time(b)));return [...rows].sort((a,b)=>String(a.service_date||"").localeCompare(String(b.service_date||""))||mins.get(group(a))-mins.get(group(b))||flight(a).localeCompare(flight(b))||time(a)-time(b)||String(a.order_id||"").localeCompare(String(b.order_id||"")))} let pickupAlertShown=false;function pickupAlertToast(count){if(pickupAlertShown||!count)return;pickupAlertShown=true;const t=document.createElement("aside");t.id="pickupAlertToast";t.setAttribute("role","status");t.style.cssText="position:fixed;top:60px;right:12px;width:min(310px,calc(100vw - 24px));z-index:9999;background:#fff7ed;color:#9a3412;border:1px solid #fdba74;border-radius:8px;padding:12px;box-shadow:0 4px 18px #0002;font-size:13px";const title=document.createElement("strong");title.textContent="⚠ "+count+" booking chưa có NV nhận việc";const msg=document.createElement("div");msg.textContent="Còn dưới 12 tiếng trước giờ bay";const view=document.createElement("button");view.type="button";view.textContent="Xem danh sách";view.onclick=()=>{const p=$("pickupUnassignedAlert");p.open=true;p.scrollIntoView({block:"nearest"});t.remove()};const close=document.createElement("button");close.type="button";close.textContent="×";close.setAttribute("aria-label","Đóng cảnh báo");close.style.cssText="float:right;min-width:24px";close.onclick=()=>t.remove();t.append(close,title,msg,view);document.body.append(t);setTimeout(()=>t.remove(),12000);}function pickupUnassignedAlerts(){const panel=$("pickupUnassignedAlert");const now=Date.now();const rows=(shiftView?filtered():bookings).filter(b=>{if(!isArrivalBooking(b)||["Đã đón","Không gặp khách"].includes(b.status))return false;if(!noAssignedStaff(b))return false;const t=timeText(b.service_time);if(!/^\d{4}-\d{2}-\d{2}$/.test(String(b.service_date))||!/^([01]\d|2[0-3]):[0-5]\d$/.test(t))return false;const ms=Date.parse(b.service_date+"T"+t+":00+07:00")-now;return ms>=0&&ms<43200000;});panel.hidden=!rows.length;pickupAlertToast(rows.length);$("pickupUnassignedTitle").textContent=shiftView?rows.length+" đơn đón chưa có NV · Còn dưới 12 giờ":"⚠ "+rows.length+" booking còn dưới 12 giờ chưa có NV nhận việc";$("pickupUnassignedList").innerHTML=pickupSort(rows).map(b=>'<div style="padding:5px 0;border-top:1px solid #fed7aa">'+esc(b.order_id||"—")+' · '+esc(b.flight||"—")+' · '+esc(b.service_date)+" "+esc(timeText(b.service_time))+' · '+esc(b.agency||"—")+'</div>').join("");}function render(){readCopyHistory();pickupUnassignedAlerts();pickupLoadLayout();const previousScroll=$("cards").querySelector(".tablewrap")?.scrollLeft||0;const previousScrollTop=$("cards").querySelector(".tablewrap")?.scrollTop||0;const list=pickupSort(filtered().filter(b=>[...pickupColumnFilters].every(([k,v])=>pickupFilterValue(b,k).toLowerCase().includes(v))));if(shiftView&&smallScreen.matches&&!classic&&!selectedShift)list.sort((a,b)=>shiftMinutes(a,$("dateFilter").value)-shiftMinutes(b,$("dateFilter").value));if(shiftView&&!acceptedOnly)list.sort((a,b)=>Number(noAssignedStaff(b))-Number(noAssignedStaff(a)));$("total").textContent=list.length;$("pending").textContent=list.filter(b=>["Chưa phân công","Đã phân công"].includes(b.status)).length;$("working").textContent=list.filter(b=>b.status==="Đang đón").length;$("done").textContent=list.filter(b=>["Đã đón","Không gặp khách"].includes(b.status)).length;
 
-if(shiftView){deskMetrics();if(!classic)return deskRender(list,previousScroll,previousScrollTop)}
+if(shiftView){deskMetrics();phoneControls();if(!classic)return deskRender(list,previousScroll,previousScrollTop)}
 $("cards").innerHTML=list.length?(quickMode?'<div class="tablewrap quick-list"><table class="quick-table"><tbody>':'<div class="tablewrap"><div class="table-scale"><table class="worktable"><colgroup><col style="width:110px"><col style="width:72px"><col style="width:96px"><col style="width:82px"><col style="width:210px"><col style="width:80px"><col style="width:190px"><col style="width:110px"><col style="width:150px"><col style="width:58px"><col data-duty-hidden style="width:200px"><col style="width:112px"><col style="width:145px"><col style="width:150px">'+(shiftView?'<col style="width:88px">':'')+'</colgroup><thead><tr><th>Agency</th><th>Ống/Bãi</th><th>ETA</th><th>Flight</th><th>Họ tên khách</th><th>Giờ</th><th>Loại dịch vụ</th><th>Order</th><th>NV phụ trách</th><th>Ảnh</th><th data-duty-hidden>NS trực</th><th>Ngày</th><th>Liên hệ</th><th>Copy</th>'+(shiftView?'<th>Trạng thái</th>':'')+'</tr></thead><tbody>')+list.map(b=>{const status=b.status||"Chưa phân công",mine=b.pickup_staff===profile.full_name;let buttons="";if(b.source_conflict&&roleCanManage())buttons+='<button class="secondary" data-resolve-source="'+b.id+'">Rà soát</button>';if(status==="Đang đón"&&mine){buttons+='<button data-finish="'+b.id+'" data-status="Đã đón">Đã gặp</button><button class="danger" data-finish="'+b.id+'" data-status="Không gặp khách">Không gặp</button>'}const badge=status==="Đã đón"?"good":status==="Đang đón"?"warn":status==="Không gặp khách"?"bad":"";const agencyKey=String(b.agency||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/đ/gi,"d").toUpperCase();const typeKey=String(serviceLabel(b)||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toUpperCase();const rowColor=b.is_extra_booking===true?"extra":/NGOAI\s*GIAO/.test(agencyKey)?"diplomatic":/URBOX|TO QUA|TO HOA/.test(agencyKey)?"urbox":/LINKCARE/.test(agencyKey)?"linkcare":/FOCUS/.test(agencyKey)?"focus":/\b(FULL|VIP|BUSINESS)\b|THUONG\s*GIA/.test(typeKey)?"full":"";if(quickMode)return quickRow(b,rowColor);return '<tr data-row-id="'+esc(b.id)+'" class="'+(shiftView&&isAccepted(b)?"marked-done ":"")+(rowColor?"pickup-color-"+rowColor:"")+(status==="Đã đón"?" pickup-completed":"")+'"><td data-label="Agency">'+esc(pickupAgencyLabel(b.agency))+'</td><td data-label="Ống/Bãi"><input type="text" class="gate-input" data-ps="'+(String(b.parking_gate||"").trim().toUpperCase()==="PS")+'" data-gate="'+esc(b.id)+'" value="'+esc(b.parking_gate||"")+'" aria-label="Ống/Bãi" placeholder="—" autocomplete="off"></td><td class="eta-cell" data-label="ETA"><input class="eta-input" type="text" inputmode="numeric" maxlength="5" placeholder="HH:MM" pattern="[0-2][0-9]:[0-5][0-9]" value="'+esc(timeText(b.estimated_arrival_time||""))+'" data-eta="'+b.id+'" aria-label="ETA giờ phút" title="Nhập giờ dự kiến đáp (HH:MM)"></td><td data-label="Flight"><input type="text" class="pickup-flight-input" data-flight-edit="'+esc(b.id)+'" value="'+esc(b.flight||"")+'" aria-label="Chuyến bay" autocomplete="off" autocapitalize="characters" spellcheck="false"></td><td class="guest-cell" data-label="Họ tên khách">'+esc(b.guest_name||"Chưa có tên")+'</td><td data-label="Giờ"><input type="text" inputmode="numeric" maxlength="5" placeholder="HH:MM" pattern="[0-2][0-9]:[0-5][0-9]" class="pickup-time-input" data-service-time="'+esc(b.id)+'" value="'+esc(timeText(b.service_time||""))+'" aria-label="Giờ bay"></td><td data-label="Loại dịch vụ">'+esc(serviceLabel(b)||"—")+shiftTimeNote(b)+'</td><td data-label="Order"><span class="sgn-order">'+esc(b.order_id||"—")+'<a class="sgn-order-link" hidden target="_blank" rel="noopener noreferrer" title="Mở Taseco" aria-label="Mở Taseco '+esc(b.order_id)+'"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12 12 4M4 4h8v8"/></svg></a></span></td><td data-label="NV phụ trách">'+esc(pickupStaffLabel(b.responsible_staff)||"Chưa phân công")+'</td><td class="photo-cell" data-label="Ảnh"><button type="button" class="photo-mini" title="Chụp / thêm / xem ảnh booking" data-evidence="'+b.id+'" aria-label="Thêm ảnh">📷</button></td><td data-label="NS trực">'+esc(pickupStaffLabel(b.pickup_staff)||"—")+'</td><td data-label="Ngày">'+esc(b.service_date||"—")+'</td><td data-label="Liên hệ"><div class="sgn-contact">—</div></td><td data-label="Copy">'+pickupCopyButtons(b)+'</td>'+(shiftView?'<td data-label="Trạng thái">'+acceptedButton(b)+'</td>':'')+'</tr>'}).join("")+'</tbody></table></div>'+(quickMode?'':'</div>'):'<div class="empty">Không có booking phù hợp với bộ lọc.</div>';const wrap=$("cards").querySelector(".tablewrap");if(wrap){wrap.scrollLeft=previousScroll;wrap.scrollTop=previousScrollTop;}const table=$("cards").querySelector(".worktable");if(table){pickupArrange(table);pickupBindMove(table)}applySheetWidths();if(table)pickupSheetUI(table);pickupGuestTotal(list);pickupExportButton(list);pickupContacts();pickupDateTabs();syncMarks();if(shiftView)bindCompactScroll(wrap);pickupFitFrame();if(wrap){wrap.scrollLeft=previousScroll;wrap.scrollTop=previousScrollTop;requestAnimationFrame(()=>{if(!wrap.isConnected)return;pickupFitFrame();wrap.scrollLeft=previousScroll;wrap.scrollTop=previousScrollTop;});}}
 async function loadStaffAdmin(){const d=await adminCall("list");$("staffAdminContent").innerHTML=(d.staff||[]).map(st=>'<div class="booking" style="margin:10px 0"><div class="booking-top"><div><b>'+esc(st.full_name)+'</b><div class="sub">'+esc(st.username)+' · '+(st.account_id?"Đã có tài khoản":"Chưa có tài khoản")+'</div></div><span class="tag '+(st.active?"good":"bad")+'">'+(st.active?"Đang hoạt động":"Đã khóa")+'</span></div><div class="toolbar" style="grid-template-columns:1fr 1fr;margin-top:10px"><div class="field"><label>Vai trò</label><select data-role="'+st.id+'" '+(st.username===profile.username?"disabled":"")+'><option value="staff" '+(st.role==="staff"?"selected":"")+'>Nhân viên</option><option value="manager" '+(st.role==="manager"?"selected":"")+'>Quản lý</option><option value="admin" '+(st.role==="admin"?"selected":"")+'>Quản trị viên</option></select></div><div class="field"><label>PIN mới (4 số)</label><input data-pin="'+st.id+'" type="password" inputmode="numeric" maxlength="4" pattern="[0-9]{4}" placeholder="Nhập PIN"></div></div><div class="card-actions"><button data-account="'+st.id+'">'+(st.account_id?"Đặt lại PIN":"Tạo tài khoản")+'</button><button class="secondary" data-active="'+st.id+'" data-value="'+(!st.active)+'" '+(st.username===profile.username&&!st.active?"disabled":"")+'>'+(st.active?"Khóa tài khoản":"Mở tài khoản")+'</button></div></div>').join("")}
 async function load(silent=false){if(loadingBookings||(silent&&(sheetDragging||pickupPinch||pickupTouchActive))||(silent&&Date.now()-sheetLastScroll<800)||(silent&&($("cards").contains(document.activeElement)&&document.activeElement.matches("input,select,textarea"))))return;loadingBookings=true;try{if(!silent)say("Đang tải dữ liệu…");const d=await call("list");const next=uniquePickupRows(d.bookings||[]);deskSync(next);
@@ -2168,5 +2285,87 @@ html body #ftApp #ftMain #app.shift-work#app #cards .desk [data-contact=zalo]::b
 @media(max-width:375px){html body #ftApp #ftMain #app.shift-work#app #cards .desk [data-contact]::before{display:none}}
 html body #ftApp #ftMain #app.shift-work#app #shiftPanel [data-metric=free]{line-height:11px!important}
 @media(max-width:900px){body:has(#app.shift-work) .ft-top-context #lastPull{display:inline!important;font:11px system-ui!important;color:white!important;margin-left:10px}}
+
+</style><style>
+#jobDay,#jobSearch,#jobMore{display:none!important}
+@media(max-width:900px){
+html body #ftApp #ftMain #app#app.phoneDesk #shiftPanel .shift-bar{display:grid!important;grid-template-columns:minmax(0,1fr) 56px 34px auto 32px 32px;gap:3px!important}
+html body #ftApp #ftMain #app#app.phoneDesk #shiftPanel .shift-bar :is(label[for],#byType,#byPartner,#classicJob,#findJob),html body #ftApp #ftMain #app#app.phoneDesk #cards #deskTools :is(.pickup-day-tabs,#onlyFree,.pickup-export-sheet:not(#acceptedCopy)),html body #ftApp #ftMain #app#app.phoneDesk.foldJobs #metrics,html body #ftApp #ftMain #app#app.phoneDesk.foldJobs:not(.searchJobs) #shiftPanel .shift-bar{display:none!important}
+html body #ftApp #ftMain #app#app.phoneDesk #shiftPanel .shift-bar :is(#jobDay,#jobSearch,#jobMore,#shiftChoice,#quickSwitch,#fastJob){display:flex!important;align-items:center;justify-content:center;box-sizing:border-box;margin:0!important;padding:0 3px!important;font-size:12px!important;width:100%!important;min-width:0!important;height:34px!important;min-height:34px!important}
+html body #ftApp #ftMain #app#app.phoneDesk #shiftPanel .shift-bar #jobDay#jobDay{position:relative;order:-2;background:white;border:1px solid #d6e1f2;border-radius:8px}
+html body #ftApp #ftMain #app#app.phoneDesk #jobDay input{position:absolute;inset:0;width:100%!important;opacity:0;margin:0!important}
+html body #ftApp #ftMain #app#app.phoneDesk #shiftPanel .shift-bar #shiftChoice{order:-3}
+html body #ftApp #ftMain #app#app.phoneDesk #shiftPanel .shift-bar #quickSwitch{font-size:19px!important}
+html body #ftApp #ftMain #app#app.phoneDesk #shiftPanel .shift-bar #fastJob{background:#174b9b!important;color:white!important}
+html body #ftApp #ftMain #app#app.phoneDesk #shiftPanel .shift-bar #fastJob[aria-pressed=true]{background:#087553!important}
+html body #ftApp #ftMain #app#app.phoneDesk.searchJobs #shiftPanel .shift-bar #findJob{display:block!important;order:3;grid-column:1/-1;width:100%!important}
+html body #ftApp #ftMain #app#app.phoneDesk #cards #deskTools .pickup-actions,html body #ftApp #ftMain #app#app.phoneDesk #cards #deskTools .pickup-direction{display:flex!important;flex:1!important;width:100%!important;max-width:none!important;margin:0!important;flex-wrap:nowrap!important}
+html body #ftApp #ftMain #app#app.phoneDesk #cards #deskTools .pickup-direction button{flex:1!important;height:30px!important;min-height:30px!important;font-size:12px!important}
+html body #ftApp #ftMain #app#app.phoneDesk.moreJobs #cards#cards #deskTools .pickup-actions button.pickup-export-sheet{display:inline-flex!important}
+html body #ftApp #ftMain #app#app.phoneDesk #metrics{margin-bottom:3px}
+html body #ftApp #ftMain #app#app.phoneDesk #metrics button{height:40px!important;min-height:40px!important}
+html body #ftApp #ftMain #app#app.phoneDesk #cards #deskTools{margin:0 0 3px!important}
+html body #ftApp #ftMain #app#app.phoneDesk #cards .deskWrap.phoneList{border:0!important;background:#f4f6fa!important;overflow-x:hidden!important}
+html body #ftApp #ftMain #app#app.phoneDesk #cards .phoneList .desk,html body #ftApp #ftMain #app#app.phoneDesk #cards .phoneList .desk tbody,html body #ftApp #ftMain #app#app.phoneDesk #cards .phoneList .desk tr,html body #ftApp #ftMain #app#app.phoneDesk #cards .phoneList .desk tr td,html body #ftApp #ftMain #app#app.phoneDesk #cards .phoneList .desk thead,html body #ftApp #ftMain #app#app.phoneDesk #cards .phoneList .desk th{display:block!important;box-sizing:border-box!important;min-width:0!important;width:100%!important;max-width:100%!important;padding:0!important;border:0!important;background:transparent!important;height:auto!important}
+html body #ftApp #ftMain #app#app.phoneDesk #cards .phoneList .desk tr:hover td{background:transparent!important}
+html body #ftApp #ftMain #app#app.phoneDesk #cards .phoneList:not(.mini) .desk thead{display:none!important}
+html body #ftApp #ftMain #app#app.phoneDesk #cards .phoneList .desk thead{position:sticky;top:0;z-index:5;background:#e6eefb!important}
+html body #ftApp #ftMain #app#app.phoneDesk #cards .phoneList .jobCard{padding:8px 10px;background:white!important;border:1px solid #d9e3f0;border-radius:12px;margin:0 0 8px;display:grid;grid-template-columns:minmax(0,1fr);gap:4px}
+html body #ftApp #ftMain #app#app.phoneDesk #cards .phoneList .jobGroup{font:650 12px system-ui;color:#3c5371;padding:4px 5px 6px}
+html body #ftApp #ftMain #app#app.phoneDesk #cards .phoneList .urgent{color:#af3e13}
+html body #ftApp #ftMain #app#app.phoneDesk #cards .phoneList :is(.jobHead,.jobIdentity,.jobMeta,.jobTools,.guestTap,.jobTiming,.shortcuts,.jobNotes){display:flex;align-items:center;gap:5px;min-width:0}
+html body #ftApp #ftMain #app#app.phoneDesk #cards .phoneList :is(.jobHead,.jobIdentity,.jobMeta,.jobTiming){justify-content:space-between}
+html body #ftApp #ftMain #app#app.phoneDesk #cards .phoneList :is(.jobHead,.miniHead)>b{font-size:16px;color:#162d51;font-variant-numeric:tabular-nums}
+html body #ftApp #ftMain #app#app.phoneDesk #cards .phoneList .jobHead span{margin-left:auto;font:650 12px system-ui;padding:4px 7px;border-radius:7px;background:#e4efff;color:#14458f}
+html body #ftApp #ftMain #app#app.phoneDesk #cards .phoneList .desk .jobCard button[data-edit]{background:transparent!important;font-size:13px!important;height:26px!important;min-height:26px!important;padding:0!important;max-width:100%;overflow-wrap:anywhere;white-space:normal!important}
+html body #ftApp #ftMain #app#app.phoneDesk #cards .phoneList .guestTap{font:650 15px/1.25 system-ui;color:#172944;overflow-wrap:anywhere;cursor:pointer}
+html body #ftApp #ftMain #app#app.phoneDesk #cards .phoneList .guestTap em{flex:none}
+html body #ftApp #ftMain #app#app.phoneDesk #cards .phoneList .desk .orderTap a:not([hidden]){background:transparent!important;color:#215bb3!important;min-height:28px!important;height:28px!important;padding:0!important}
+html body #ftApp #ftMain #app#app.phoneDesk #cards .phoneList .orderTap a:not([hidden])+span{display:none!important}
+html body #ftApp #ftMain #app#app.phoneDesk #cards .phoneList .jobMeta{color:#536783;font-size:12px}
+html body #ftApp #ftMain #app#app.phoneDesk #cards .phoneList .jobOwner{font-weight:600}
+html body #ftApp #ftMain #app#app.phoneDesk #cards .phoneList .jobTiming{justify-content:flex-start}
+html body #ftApp #ftMain #app#app.phoneDesk #cards .phoneList .jobTiming label{margin:0!important;width:auto!important}
+html body #ftApp #ftMain #app#app.phoneDesk #cards .phoneList .desk .jobTiming input[data-eta]{min-height:26px!important;height:26px!important;width:61px!important;text-align:center;border-radius:6px!important}
+html body #ftApp #ftMain #app#app.phoneDesk #cards .phoneList .jobTools{padding-top:5px;border-top:1px solid #edf0f5;flex-wrap:wrap;gap:4px}
+html body #ftApp #ftMain #app#app.phoneDesk #cards .phoneList .desk .jobTools button{min-height:36px!important;height:36px!important;padding:0 7px!important;font-size:12px!important}
+html body #ftApp #ftMain #app#app.phoneDesk #cards .phoneList .desk .jobCard button[data-accepted]{width:36px!important;height:36px!important;min-height:36px!important;min-width:36px!important;padding:0!important;margin-left:auto!important;border-radius:9px!important;box-sizing:border-box!important;flex:none!important}
+html body #ftApp #ftMain #app#app.phoneDesk #cards .phoneList .desk .jobCard button[data-accepted][aria-checked=false]{background:white!important;color:transparent!important;-webkit-text-fill-color:transparent!important}
+html body #ftApp #ftMain #app#app.phoneDesk #cards .phoneList .desk .jobCard button[data-accepted][aria-checked=true]{-webkit-text-fill-color:white!important}
+html body #ftApp #ftMain #app#app.phoneDesk #cards .phoneList .jobNotes{flex-wrap:wrap}
+html body #ftApp #ftMain #app#app.phoneDesk #cards .phoneList .jobCard :is(.jobTiming,.jobNotes,.missing):empty,html body #ftApp #ftMain #app#app.phoneDesk #cards .phoneList tr:not(.expanded) .jobDetail{display:none!important}
+html body #ftApp #ftMain #app#app.phoneDesk #cards .phoneList .jobDetail{color:#536783;font-size:12px;border-top:1px solid #e6edf5;padding-top:5px}
+html body #ftApp #ftMain #app#app.phoneDesk #cards .phoneList .jobDetail details div{display:flex;gap:5px;flex-wrap:wrap}
+html body #ftApp #ftMain #app#app.phoneDesk #cards .phoneList .jobDetail details:not([open]) div{display:none}
+html body #ftApp #ftMain #app#app.phoneDesk #cards .phoneList .jobDetail summary{padding:6px 0}
+html body #ftApp #ftMain #app#app.phoneDesk #cards .phoneList .miniHead{display:grid;grid-template-columns:47px 56px minmax(0,1fr) 70px 36px;align-items:center;gap:3px}
+html body #ftApp #ftMain #app#app.phoneDesk #cards .phoneList thead .miniHead{padding:8px 6px;font:650 11px system-ui;text-align:center}
+html body #ftApp #ftMain #app#app.phoneDesk #cards .phoneList.mini .jobCard{margin-bottom:2px;padding:7px 5px;border-radius:6px}
+html body #ftApp #ftMain #app#app.phoneDesk #cards .phoneList.mini tr:not(.expanded) .jobCard>:not(.miniHead){display:none!important}
+html body #ftApp #ftMain #app#app.phoneDesk #cards .phoneList.mini .miniHead .guestTap{font-size:13px;gap:2px}
+html body #ftApp #ftMain #app#app.phoneDesk #cards .phoneList.mini .miniHead b{font-size:13px}
+html body #ftApp #ftMain #app#app.phoneDesk #cards .phoneList.mini .miniHead em{padding:2px!important;font-size:11px!important}
+html body #ftApp #ftMain #app#app.phoneDesk #cards .phoneList.mini .desk .shortcuts button{font-size:17px!important;width:32px!important;padding:0!important}
+html body #ftApp #ftMain #app#app.phoneDesk #cards .phoneList.mini .jobIdentity{justify-content:flex-end}
+html body #ftApp #ftMain #app#app.phoneDesk #cards .phoneList.mini .jobHead span{margin-left:0}
+html body #ftApp #ftMain #app#app.phoneDesk #cards .phoneList .desk .jobCard button[data-copy-field].action-used{max-width:78px;white-space:normal!important}
+}
+@media(max-width:365px){
+html body #ftApp #ftMain #app#app.phoneDesk #shiftPanel .shift-bar{grid-template-columns:minmax(0,1fr) 46px 28px auto 28px 28px}
+html body #ftApp #ftMain #app#app.phoneDesk #shiftPanel .shift-bar :is(#shiftChoice,#fastJob){font-size:11px!important}
+html body #ftApp #ftMain #app#app.phoneDesk #cards .phoneList .desk .jobTools button{padding:0 4px!important;font-size:11px!important}
+html body #ftApp #ftMain #app#app.phoneDesk #cards .phoneList .miniHead{grid-template-columns:39px 44px minmax(0,1fr) 62px 36px}
+html body #ftApp #ftMain #app#app.phoneDesk #cards .phoneList.mini .desk .shortcuts button{width:28px!important}
+}
+@media(max-width:900px){
+html body #ftApp #ftMain #app#app.phoneDesk #cards .phoneList.mini .desk .shortcuts button:last-child{font-size:11px!important;background:#ddf6ee!important;color:#056447!important}
+html body #ftApp #ftMain #app#app.phoneDesk #cards .phoneList .absentMail{color:#79899f;font-size:15px;align-self:center}
+html body #ftApp #ftMain #app#app.phoneDesk #cards .phoneList .desk .jobCard .jobHead span.out{background:#ffefdb!important;color:#944004!important}
+html body #ftApp #ftMain #app#app.phoneDesk #cards .phoneList .desk .jobCard .jobHead span.full{background:#d4f7eb!important;color:#006347!important}
+html body #ftApp #ftMain #app#app.phoneDesk #cards .phoneList .desk .jobCard .jobHead span.vip{background:#efe6ff!important;color:#67249d!important}
+html body #ftApp #ftMain #app#app.phoneDesk #shiftPanel .shift-bar #jobDay{background:#e4edfc!important;border-radius:8px!important}
+html body #ftApp #ftMain:has(.phoneDesk) .ft-topbar .ft-top-context{display:flex!important;flex-direction:row!important;align-items:center!important;justify-content:space-between!important;gap:5px}
+html body #ftApp #ftMain:has(.phoneDesk) .ft-topbar .ft-top-context #lastPull{letter-spacing:0!important;white-space:nowrap}
+}
 
 </style></body></html>
