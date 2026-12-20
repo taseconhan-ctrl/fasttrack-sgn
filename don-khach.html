@@ -507,7 +507,12 @@ const API="https://xyhvgttywjleirsiabve.supabase.co/functions/v1/staff-bookings"
 const PUBLISHABLE="sb_publishable_mM4JKOVatzvH8dfNHA92lw_s1Z-OMrP";
 const SESSION_KEY="fasttrack_staff_pin_session_v1";
 function sessionToken(){try{return JSON.parse(localStorage.getItem(SESSION_KEY)||"null")?.token||""}catch{return ""}}
-async function cloudCall(action,payload={}){const token=sessionToken();if(!token)throw new Error("Phiên đăng nhập không tồn tại. Vui lòng đăng nhập lại.");const r=await fetch(API,{method:"POST",headers:{"Content-Type":"application/json","apikey":PUBLISHABLE,"Authorization":"Bearer "+token},body:JSON.stringify({action,...payload})});let d={};try{d=await r.json()}catch{}if(!r.ok)throw new Error(d.error||"Không thể đồng bộ booking.");return d}
+async function cloudCall(action,payload={}){const token=sessionToken();if(!token)throw new Error("Phiên đăng nhập không tồn tại. Vui lòng đăng nhập lại.");const r=await fetch(API,{method:"POST",headers:{"Content-Type":"application/json","apikey":PUBLISHABLE,"Authorization":"Bearer "+token},body:JSON.stringify({action,...payload})});let d={};try{d=await r.json()}catch{}if(!r.ok)throw new Error(d.error||"Không thể đồng bộ booking.");
+ if(d.ok!==false&&["source_sync","update_responsible","taseco_close"].includes(action)){
+  // Only notify other tabs. Each one reads through its own authenticated session.
+  try{localStorage.setItem("sgn.booking.changed.v1",String(Date.now()))}catch{}
+ }
+ return d}
 function fromCloud(b){return [b.agency||"",b.flight||"",b.guest_name||"",b.service_time||"",b.service_type||"",b.order_id||"",b.responsible_staff||"",b.service_date||"",b.status||"Chưa phân công",b.updated_at?new Date(b.updated_at).toLocaleString("vi-VN"):"",b.parking_gate||"",b.estimated_arrival_time||"",b.id,!!b.source_conflict];}
 let cloudRevision=0,backgroundBusy=false,writingStaff=0;
 const staffEditing=()=>document.activeElement?.id==="raw"||document.querySelector("[data-staff]:focus")||writingStaff||$("import").disabled||$("append").disabled;
