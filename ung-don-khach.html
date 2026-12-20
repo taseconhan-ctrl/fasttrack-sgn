@@ -2348,7 +2348,7 @@ html body #ftApp #ftMain #app.shift-work#app #cards :is(.tiles,.focus) .owner{gr
 html body #ftApp #ftMain #app.shift-work#app #cards :is(.tiles,.focus) :is(.copies,.channels){grid-column:1/3}
 html body #ftApp #ftMain #app.shift-work#app #cards :is(.tiles,.focus) .progress{grid-area:4/3/6/4;text-align:center!important}
 html body #ftApp #ftMain #app.shift-work#app #cards .focus :is(.owner,.partner){display:none!important}
-html body #ftApp #ftMain #app.shift-work#app #cards .focus tr{max-width:660px;width:100%;margin:auto;box-sizing:border-box}
+html body #ftApp #ftMain #app.shift-work#app #cards .focus tr{max-width:none;width:100%;margin:0;box-sizing:border-box}
 html body #ftApp #ftMain #app.shift-work#app #cards :is(.tiles,.focus) .desk button{min-height:39px!important}
 @media(max-width:900px){
 html body #ftApp #ftMain #app.shift-work#app #metrics{gap:3px}
@@ -2544,6 +2544,18 @@ html body #ftApp #ftMain .ft-topbar #pickupServerClock[data-stale]{color:#ffe7a6
  & :is(td,th):nth-child(10){grid-column:6;grid-row:1/3}
  & :is(td,th):nth-child(4){grid-column:4;grid-row:1/3}
  & :is(td,th):nth-child(9){grid-column:3;grid-row:2}
+}
+}
+@media(min-width:901px){
+#ftApp #ftMain #app.shift-work#app #cards .deskWrap:is(.tiles,.focus) .desk{
+ & tbody{grid-template-columns:repeat(auto-fit,minmax(min(100%,390px),1fr));align-items:start;padding:4px}
+ & tr{min-width:0;grid-template-columns:auto minmax(0,1fr) auto;padding:6px}
+ & tr td{padding:3px!important}
+ & tr td:is(.owner,.partner){display:block!important;color:#47607c!important;font-size:12px!important}
+ & tr td.owner{text-align:right!important}
+ & tr td button{min-height:32px!important;padding:0 7px!important}
+ & tr td.progress summary{white-space:nowrap}
+ & tr td.product span{white-space:normal}
 }
 }
 </style></body></html>
