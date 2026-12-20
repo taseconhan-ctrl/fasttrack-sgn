@@ -355,3 +355,8 @@ html body #ftApp #bookingMain .controls > button#run {
     min-width: 0 !important;
   }
 }
+
+/* Keep older static copies of the staff sidebar consistent with Nhận đơn. */
+html body #ftApp #ftSidebar .ft-nav a.ft-nav-link:is([href*="loc-khach-quoc-noi.html"],[href*="ung-don-khach.html?tab=extra"]){
+  display:none!important;
+}
