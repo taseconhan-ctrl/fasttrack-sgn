@@ -555,6 +555,43 @@ function shiftTimeNote(b){
  if(shiftLead(b))parts.push("Tính ca "+label);
  return parts.length?'<small class="shift-note">'+esc(parts.join(" · "))+'</small>':"";
 }
+let assignedFilter="*";
+function assignedKey(b){
+ if(noAssignedStaff(b))return "";
+ return staffKey(b.responsible_staff);
+}
+function acceptedMatch(b){
+ if(assignedFilter==="sent-only")return isAccepted(b);
+ const key=assignedKey(b);
+ return !!key&&(assignedFilter==="*"||key===assignedFilter);
+}
+function assignedPicker(note,count){
+ const field=document.createElement("label"),select=document.createElement("select");
+ field.id="assignedField";select.id="assignedStaff";
+ field.append("NV nhận việc",select);
+ const choices=new Map();
+ for(const b of bookings.filter(isListBooking)){
+  const key=assignedKey(b);
+  if(!key)continue;
+  const name=String(b.responsible_staff).trim().replace(/^sgn\s*[-–—:]?\s*|\s*[-–—:]?\s*sgn$/ig,"").replace(/\d{8,}/g,"").trim();
+  if(!choices.has(key)||/^SGN/i.test(b.responsible_staff))choices.set(key,"SGN - "+name);
+ }
+ select.add(new Option("Tất cả NV đã nhận","*"));
+ for(const [key,name] of [...choices].sort((a,b)=>a[1].localeCompare(b[1],"vi")))select.add(new Option(name,key));
+ select.add(new Option("Tôi đã nhắn","sent-only"));
+ if(![...select.options].some(o=>o.value===assignedFilter))select.add(new Option("NV đã chọn · không có đơn",assignedFilter));
+ select.value=assignedFilter;
+ field.append(" "+count+" đơn");
+ select.onchange=()=>{
+  assignedFilter=select.value;
+  if(jobScope==="mine")jobScope="";
+  pickupSelection=null;
+  render();
+  $("assignedStaff")?.focus({preventScroll:true});
+  const wrap=$("cards").querySelector(".tablewrap");if(wrap)wrap.scrollTop=0;
+ };
+ const line=document.createElement("div");line.id="assignedLine";line.append(field,note);$("cards").prepend(line);
+}
 let acceptedOnly=false, listDirection="all", acceptedDirection="all";
 function acceptedKey(b){
  const owner=profile?.username||profile?.id;
@@ -674,7 +711,7 @@ async function acceptedText(list,note){
  async function worker(){
   while(next<list.length){
    const index=next++,b=list[index],id=String(b.id);
-   if(!note.isConnected||!acceptedOnly||!isAccepted(b))throw Error("changed");
+   if(!note.isConnected||!acceptedOnly||!acceptedMatch(b))throw Error("changed");
    const hit=contactCache.get(id)?.item;
    let phone=acceptedNumber(b,hit);
    if(!phone&&sameContact(b,hit)&&(hit.phone||hit.zalo)){
@@ -689,11 +726,11 @@ async function acceptedText(list,note){
  }
  const workers=await Promise.allSettled(Array.from({length:Math.min(4,list.length)},worker));
  if(workers.some(w=>w.status==="rejected"))throw Error("lookup");
- if(!note.isConnected||!acceptedOnly||!list.every(isAccepted))throw Error("changed");
+ if(!note.isConnected||!acceptedOnly||!list.every(acceptedMatch))throw Error("changed");
  return {text:lines.join("\n"),missing};
 }
 async function copyAccepted(list){
- if(!acceptedOnly||!list.length||!list.every(isAccepted))return;
+ if(!acceptedOnly||!list.length||!list.every(acceptedMatch))return;
  const note=$("acceptedNote"),btn=$("acceptedCopy");
  if(!note||!btn||btn.disabled)return;
  btn.disabled=true;
@@ -795,7 +832,7 @@ function phoneControls(){
  $("jobSearch").setAttribute("aria-label",$("app").classList.contains("searchJobs")?"Đóng tìm kiếm":"Tìm đơn");
  if($("findJob").value)$("app").classList.add("searchJobs");
  $("fastJob").textContent=focusJobs?"Thoát nhanh":"Nhận nhanh";
- $("acceptedTab").textContent="Đã nhắn ("+$("metrics").querySelector('[data-metric=sent] b').textContent+")";
+ $("acceptedTab").textContent="Đã nhận";
  $("metrics").querySelector('[data-metric=free]').firstChild.textContent="Chưa NV ";
  for(const btn of $("metrics").children){const label=document.createElement("span");label.textContent=btn.firstChild.textContent.trim();btn.firstChild.replaceWith(label)}
  for(const opt of $("shiftChoice").options)if(opt.value)opt.textContent=opt.value+" · "+shiftHours[opt.value].map(h=>String(h%24).padStart(2,"0")).join("–");
@@ -899,14 +936,14 @@ function deskSetup(){
   }
   focusJobs=false;unassignedOnly=k==="free";if(unassignedOnly||k==="all")jobScope="";
 
-  const accepted=k==="sent";
+  const accepted=k==="sent";if(accepted){assignedFilter="sent-only";jobScope=""}
   pickupMainTab(true,accepted);
   pickupDirection=["arrival","departure"].includes(k)?k:"all";
   render();
  };
  smallScreen.addEventListener("change",()=>{classic=false;quickMode=smallScreen.matches;
  for(const opt of $("shiftChoice").options)if(opt.value)opt.textContent=opt.value+" · "+shiftHours[opt.value].map(h=>String(h%24).padStart(2,"0")+":00").join(" – ");
- $("fastJob").textContent="Nhận nhanh";$("acceptedTab").textContent="ĐÃ NHẮN";render()});
+ $("fastJob").textContent="Nhận nhanh";$("acceptedTab").textContent="ĐÃ NHẬN";render()});
 }
 function deskMetrics(){
  scopeMinute=Math.floor(Date.now()/60000);
@@ -917,7 +954,7 @@ function deskMetrics(){
  $("byType").textContent="Dịch vụ "+(selectedFilters.service.size||"▾");
  const rows=filtered(true),arr=rows.filter(isArrivalBooking).length;
  const metrics=[["all","Tổng đơn",rows.length],["pax","Khách",rows.reduce((n,b)=>n+pickupGuestCount(b),0)],["arrival","Đón",arr],["departure","Tiễn",rows.length-arr],["free","Chưa có NV",rows.filter(pendingAssignment).length],["sent","Đã nhắn",rows.filter(isAccepted).length]];
- $("metrics").innerHTML=metrics.map(([key,label,n])=>'<button data-metric="'+key+'" aria-pressed="'+(!focusJobs&&key===(acceptedOnly?"sent":unassignedOnly?"free":pickupDirection))+'">'+label+' <b>'+n+'</b></button>').join("");
+ $("metrics").innerHTML=metrics.map(([key,label,n])=>'<button data-metric="'+key+'" aria-pressed="'+(!focusJobs&&key===(acceptedOnly?(assignedFilter==="sent-only"?"sent":"assigned"):unassignedOnly?"free":pickupDirection))+'">'+label+' <b>'+n+'</b></button>').join("");
 }
 function deskSync(rows){
  if(!shiftView)return;
@@ -982,7 +1019,7 @@ $("cards").addEventListener("click",e=>{
 
 function setupShiftView(){
  if(!shiftView)return;
- const tab=document.createElement("button");tab.id="acceptedTab";tab.type="button";tab.setAttribute("role","tab");tab.setAttribute("aria-selected","false");tab.textContent="ĐÃ NHẮN";tab.onclick=()=>pickupMainTab(true,true);$("pickupSetupTab").after(tab);tab.parentElement.classList.add("shift-tabs");
+ const tab=document.createElement("button");tab.id="acceptedTab";tab.type="button";tab.setAttribute("role","tab");tab.setAttribute("aria-selected","false");tab.textContent="ĐÃ NHẬN";tab.onclick=()=>{if(assignedFilter==="sent-only")assignedFilter="*";if(jobScope==="mine")jobScope="";pickupMainTab(true,true)};$("pickupSetupTab").after(tab);tab.parentElement.classList.add("shift-tabs");
  document.title="Nhận đơn · Fast Track SGN";
  document.querySelector(".ft-top-context b").textContent="Nhận đơn";
  const active=document.querySelector('#ftSidebar a[href="ung-don-khach.html"]');
@@ -1114,7 +1151,7 @@ function jobFilter(bar){
  const el=document.createElement("select");
  el.id="jobScope";el.setAttribute("aria-label","Lọc nhanh theo giờ bay hoặc nhân viên phụ trách");
  for(const [value,label] of [["","Mọi đơn"],["next","Sắp tới"],["past","Đã qua giờ"],["free","Chưa có NV"],["mine","Đơn của tôi"]]){
-  if(value==="free"&&acceptedOnly)continue;
+  if((value==="free"||value==="mine")&&acceptedOnly)continue;
   el.add(new Option(label,value));
  }
  el.value=unassignedOnly&&!acceptedOnly?"free":jobScope;
@@ -1141,9 +1178,9 @@ function filtered(base=false){
  return bookings.filter(b=>isListBooking(b)&&(!shiftView||scopeMatch(b,minute))&&(base||matchesDirection(b))&&(base||!focusJobs||!isAccepted(b))
   &&(!agency.size||agency.has(pickupMatchKey(b,"agency")))
   &&(!service.size||service.has(pickupMatchKey(b,"service")))
-  &&inPickupShift(b,date)&&(base||!acceptedOnly||isAccepted(b))
+  &&inPickupShift(b,date)&&(base||!acceptedOnly||acceptedMatch(b))
   &&(!status.size||status.has(b.status))
-  &&(shiftView&&!base&&unassignedOnly&&!acceptedOnly?pendingAssignment(b):(!staff.size||staff.has(b.responsible_staff)))
+  &&(shiftView&&!base&&unassignedOnly&&!acceptedOnly?pendingAssignment(b):(acceptedOnly||!staff.size||staff.has(b.responsible_staff)))
   &&(!q||[b.guest_name,b.flight,b.order_id,b.agency,b.responsible_staff,b.pickup_staff].some(v=>String(v||"").toLowerCase().includes(q))));
 }
 const pickupCompose=(()=>{
@@ -1707,8 +1744,8 @@ function pickupExportButton(list){const b=document.createElement("button");b.typ
   b.textContent="Copy "+({arrival:"đón",departure:"tiễn",all:"tất cả"}[pickupDirection]);
   b.onclick=()=>copyAccepted(list);
   const note=document.createElement("div");note.id="acceptedNote";note.setAttribute("role","status");
-  note.textContent=list.length?"Đang tải SĐT…":"Chưa có đơn đã tích trong bộ lọc này.";
-  $("cards").prepend(note);
+  note.textContent=list.length?"Đang tải SĐT…":"Không có đơn phù hợp.";
+  assignedPicker(note,list.length);
  }
  bar.append(group);
  if(shiftView)jobFilter(bar);
@@ -2558,4 +2595,7 @@ html body #ftApp #ftMain .ft-topbar #pickupServerClock[data-stale]{color:#ffe7a6
  & tr td.product span{white-space:normal}
 }
 }
+#ftApp #ftMain #app #cards #assignedLine{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:4px;flex:none;margin:3px 0 6px}
+#ftApp #ftMain #app #cards #assignedField{display:flex;align-items:center;gap:6px;color:#254679!important;font:600 12px system-ui;max-width:100%;white-space:nowrap}
+#ftApp #ftMain #app #cards #assignedStaff{width:min(225px,46vw)!important;min-width:0!important;background:white!important;color:#194984!important;border:1px solid #abc3e5!important;border-radius:8px;padding:4px!important;min-height:34px!important;font:600 13px system-ui!important}
 </style></body></html>
