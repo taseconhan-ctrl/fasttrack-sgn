@@ -357,6 +357,8 @@ html body #ftApp #bookingMain .controls > button#run {
 }
 
 /* Keep older static copies of the staff sidebar consistent with Nhận đơn. */
-html body #ftApp #ftSidebar .ft-nav a.ft-nav-link:is([href*="loc-khach-quoc-noi.html"],[href*="ung-don-khach.html?tab=extra"]){
+html body #ftApp #ftSidebar .ft-nav a.ft-nav-link[href*="ung-don-khach.html?tab=extra"]{
   display:none!important;
 }
+
+html body #ftApp #ftSidebar a[data-domestic-manager][hidden]{display:none!important}
