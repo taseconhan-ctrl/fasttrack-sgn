@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#35539b">
-<title>Lọc khách quốc nội | Fast Track SGN</title>
+<title>Báo cáo | Fast Track SGN</title>
 <style>
 *{box-sizing:border-box}html,body{margin:0;background:#f3f6fb;color:#192b44;font:15px/1.6 Arial,"Segoe UI",sans-serif}body{min-height:100vh}
 .ft-app{display:flex;min-height:100vh}.ft-sidebar{position:fixed;z-index:50;left:0;top:0;bottom:0;width:242px;background:#fff;border-right:1px solid #dbe5f2;display:flex;flex-direction:column;overflow:auto;transition:transform .22s}
@@ -42,7 +42,7 @@ html body .sgn-guide>p{margin:4px 0;line-height:1.5}
  html body #aiMain .ai-header p{margin:0;font-size:13px}
 }
 </style><link rel="stylesheet" href="assets/css/sgn-menu-v2.css"><style>
-#domTabs{display:grid;grid-template-columns:1fr 1fr;gap:4px;background:#e6eefb;border-radius:12px;padding:4px;margin:0 0 14px}
+#domTabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;background:#e6eefb;border-radius:12px;padding:4px;margin:0 0 14px}
 #domTabs button{font:600 14px/1.3 system-ui;border:0;border-radius:9px;background:transparent;color:#284779;cursor:pointer;padding:8px 4px;min-height:44px}
 #domTabs button[aria-selected=true]{background:#305397;color:white}
 #domTabs button:focus-visible{outline:2px solid #427bde;outline-offset:2px}
@@ -60,8 +60,8 @@ html body .sgn-guide>p{margin:4px 0;line-height:1.5}
 <a class="ft-nav-link" href="ung-don-khach.html" title="Danh sách đón khách" aria-label="Danh sách đón khách"><span class="ft-nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5H5a2 2 0 0 0-2 2v13a1 1 0 0 0 1 1h16a1 1 0 0 0 1-1V7a2 2 0 0 0-2-2h-4M9 3h6v4H9zM8 14l3 3 5-6"/></svg></span><span>Danh sách đón khách</span></a>
 <a class="ft-nav-link" href="ung-don-khach.html?tab=nhan-don" title="Nhận đơn" aria-label="Nhận đơn"><span class="ft-nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></span><span>Nhận đơn</span></a>
 <span class="sgn-section">Công cụ</span>
-<a class="ft-nav-link" hidden style="display:none!important" data-domestic-manager aria-current="page" href="loc-khach-quoc-noi.html" title="Lọc khách quốc nội" aria-label="Lọc khách quốc nội"><span class="ft-nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 4h18l-7 9v6l-4 2v-8Z"/></svg></span><span>Lọc khách quốc nội</span></a>
-<a class="ft-nav-link" hidden style="display:none!important" data-domestic-manager href="bao-cao.html" title="Báo cáo" aria-label="Báo cáo"><span class="ft-nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18M8 16v-4m5 4V5m5 11V9"/></svg></span><span>Báo cáo</span></a>
+<a class="ft-nav-link" hidden style="display:none!important" data-domestic-manager aria-current="page" href="loc-khach-quoc-noi.html" title="Báo cáo" aria-label="Báo cáo"><span class="ft-nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 4h18l-7 9v6l-4 2v-8Z"/></svg></span><span>Báo cáo</span></a>
+
 <a class="ft-nav-link" href="goi-y-phan-hoi.html" title="Gợi ý phản hồi" aria-label="Gợi ý phản hồi"><span class="ft-nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4h16a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1H9l-6 4V5a1 1 0 0 1 1-1ZM8 9h8M8 13h5"/></svg></span><span>Gợi ý phản hồi</span></a>
 <span class="sgn-section">Tài khoản</span>
 <a class="ft-nav-link" href="xep-lich.html" id="scheduleLink" hidden title="Xếp lịch" aria-label="Xếp lịch"><span class="ft-nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16a1 1 0 0 1 1 1v14H3V6a1 1 0 0 1 1-1ZM7 3v4M17 3v4M3 10h18M8 15h2M14 15h2"/></svg></span><span>Xếp lịch</span></a>
@@ -72,12 +72,14 @@ html body .sgn-guide>p{margin:4px 0;line-height:1.5}
 </aside>
 <div id="overlay" class="overlay" aria-hidden="true"></div>
 <div class="ft-main">
-<header class="ft-topbar"><button type="button" class="ft-menu-toggle" id="ftMenuToggle" aria-label="Mở hoặc đóng menu" aria-expanded="false">☰</button><b>Lọc khách quốc nội</b></header>
-<main class="ft-content" id="aiMain" hidden><div class="ai-header"><h1>Lọc khách quốc nội</h1></div>
-<div id="domTabs" role="tablist" aria-label="Loại danh sách">
+<header class="ft-topbar"><button type="button" class="ft-menu-toggle" id="ftMenuToggle" aria-label="Mở hoặc đóng menu" aria-expanded="false">☰</button><b>Báo cáo</b></header>
+<main class="ft-content" id="aiMain" hidden><div class="ai-header"><h1>Báo cáo</h1></div>
+<div id="domTabs" role="tablist" aria-label="Báo cáo">
 <button id="internalTab" role="tab" aria-controls="internalPanel" aria-selected="true">Lọc lối nội bộ</button>
 <button id="counterTab" role="tab" aria-controls="counterPanel" aria-selected="false" tabindex="-1">Lọc khách quầy 69</button>
+<button id="weekTab" role="tab" aria-controls="weekPanel" aria-selected="false" tabindex="-1">Báo cáo tuần</button>
 </div>
+<div role="tabpanel" id="weekPanel" aria-labelledby="weekTab" hidden><iframe id="weekFrame" title="Báo cáo tuần" style="display:block;width:100%;border:0;height:75vh;background:#f1f6fc"></iframe></div>
 <div role="tabpanel" id="internalPanel" aria-labelledby="internalTab"><p>Dán tin nhắn hoặc chọn ảnh Zalo để lọc khách.</p><section class="panel"><label for="zaloImages">Ảnh chụp màn hình Zalo</label><input id="zaloImages" type="file" accept="image/*" multiple><div class="row"><button class="btn secondary" id="readZalo" type="button">Đọc ảnh Zalo</button></div><p class="tip">Ảnh được nhận diện ngay trên thiết bị bằng OCR, không gửi ảnh lên Gemini. Kiểm tra văn bản trước khi lọc. Cần mạng để tải bộ nhận diện lần đầu.</p><label for="bookingInput">Dán danh sách booking</label><textarea id="bookingInput" spellcheck="false" autocapitalize="off" placeholder="Dán danh sách booking vào đây..." style="min-height:clamp(130px,22vh,220px)"></textarea><div class="row"><button class="btn" id="parseDomestic">Lọc danh sách</button><button class="btn secondary" id="copyDomestic" disabled>Sao chép Excel</button></div><div id="status" class="status" role="status">Sẵn sàng lọc.</div></section><section class="panel" id="domesticResults" hidden><div class="row" id="domesticFilters" hidden><label>Tháng <select id="domesticMonth"></select></label><label>Ngày <select id="domesticDay"></select></label><button class="btn secondary" id="domesticReset">Tất cả</button></div><div style="overflow:auto"><table id="domesticTable" style="border-collapse:collapse;width:100%;white-space:nowrap"></table></div><div id="domesticWarnings" class="tip"></div></section></div>
 <section class="panel" role="tabpanel" id="counterPanel" aria-labelledby="counterTab" hidden><style>#counterPanel td,#counterPanel th{padding:7px;border-bottom:1px solid #dae5ef;text-align:left;white-space:nowrap}#counterPanel input:not([type=checkbox]){width:auto;max-width:100%;padding:6px;border:1px solid #bbcde1;border-radius:7px}#counterPanel input[type=checkbox]{width:18px;height:18px;vertical-align:middle}#counterPanel tr.warn{background:#fff2ce}</style>
 <label for="qText">Tin nhắn xin quầy 69</label><textarea id="qText" placeholder="Dán nhiều tin nhắn Zalo có Tên khách, Chuyến bay, Ngày bay…" style="min-height:160px"></textarea>
@@ -91,6 +93,8 @@ html body .sgn-guide>p{margin:4px 0;line-height:1.5}
 const $=id=>document.getElementById(id);
 const tabs=Array.from($("domTabs").querySelectorAll("button"));
 function selectTab(tab){
+ if(tab.id==="weekTab" && !$("weekFrame").hasAttribute("src")) $("weekFrame").src="bao-cao.html?embedded=1";
+ if(tab.id==="weekTab" || location.hash==="#tuan") history.replaceState(null,"",location.pathname+location.search+(tab.id==="weekTab"?"#tuan":""));
  for(const item of tabs){
   const active=item===tab;
   item.setAttribute("aria-selected",String(active));
@@ -103,7 +107,7 @@ tabs.forEach((tab,i)=>{
  tab.onkeydown=e=>{
   if(!["ArrowLeft","ArrowRight","Home","End"].includes(e.key))return;
   e.preventDefault();
-  const next=tabs[e.key==="Home"?0:e.key==="End"?1:1-i];
+  const next=tabs[e.key==="Home"?0:e.key==="End"?tabs.length-1:(i+(e.key==="ArrowRight"?1:-1)+tabs.length)%tabs.length];
   selectTab(next);next.focus();
  };
 });
@@ -135,7 +139,7 @@ async function init(){
  try{
   const r=await request("staff-bookings",{action:"me"});
   $("staffName").textContent=r.profile.full_name||st.username||"FAST TRACK SGN";
-  const m=await request("staff-admin",{action:"can_manage"});if(!m.can_manage){location.replace("index.html");return;}$("aiMain").hidden=false;$("scheduleLink").hidden=false;$("adminLink").hidden=false;
+  const m=await request("staff-admin",{action:"can_manage"});if(!m.can_manage){location.replace("index.html");return;}$("aiMain").hidden=false;if(location.hash==="#tuan")selectTab($("weekTab"));$("scheduleLink").hidden=false;$("adminLink").hidden=false;
  }catch(e){setStatus(e.message,true);if(/Phiên|đăng nhập|khóa|phân quyền/.test(e.message)){location.replace("index.html");}else location.replace("index.html");}
 }
 
