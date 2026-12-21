@@ -1,0 +1,174 @@
+<!doctype html><html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer"><title>Báo cáo tuần · Fast Track SGN</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f1f6fc;color:#102c50;font:15px/1.5 system-ui}header{background:#0a305d;color:white;padding:16px 5%;display:flex;justify-content:space-between}a{color:inherit}main{max-width:1160px;margin:auto;padding:22px 4%}h1,h2,p{margin:0 0 12px}h1{font-size:26px}h2{font-size:17px}section{background:white;padding:20px;border:1px solid #d9e5f4;border-radius:16px;margin:16px 0}.row{display:flex;align-items:center;flex-wrap:wrap;gap:10px}input,textarea,button,.pick{font:inherit;max-width:100%;min-width:0;border:1px solid #bfd2ea;border-radius:9px;padding:10px;background:white;color:#103865}button,.pick{cursor:pointer;font-weight:650}button:hover,.pick:hover{border-color:#0964cc}.blue{background:#075abd;color:white}button:disabled{opacity:.5;cursor:default}textarea,input[type=url]{width:100%}p,summary{color:#506984}summary{cursor:pointer;margin:10px 0}#msg{overflow-wrap:anywhere;margin:10px 0 0}#msg.bad{color:#a02e11}.scroll{overflow:auto;margin:16px 0}table{border-collapse:collapse;width:100%;white-space:nowrap;font-size:14px;font-variant-numeric:tabular-nums}td,th{padding:9px;border:1px solid #d4e1ee;text-align:right}th{background:#e9f2ff;text-align:center}td:first-child{text-align:left}tr:last-child{font-weight:bold;background:#eaf3ff}tbody tr:not(:last-child) td:is(:nth-child(4),:nth-child(5)){background:#fff7ae}#period{font-weight:600;color:#075abd}#save{margin-top:8px}small{display:block;margin:8px 0;color:#56708c}@media(max-width:560px){main{padding:14px}section{padding:13px}header{font-size:13px}button,.pick{font-size:14px}td:first-child{position:sticky;left:0;background:white;max-width:118px;white-space:normal;min-width:105px}}
+</style></head><body>
+<header><strong>FAST TRACK SGN</strong><a href="don-khach.html">← Làm Danh Sách</a></header>
+<main><h1>Báo cáo tuần</h1><p id="auth">Đang kiểm tra quyền quản lý…</p>
+<div id="panel" hidden>
+<section><h2>Nguồn doanh thu</h2>
+<p>Chọn tệp .xlsx trong thư mục OneDrive hoặc bản tải về từ Excel Online. Có thể chọn hai tháng liền nhau.</p>
+<div class="row"><button class="blue" id="pick">Chọn tệp Excel</button><input type="file" id="files" hidden multiple accept=".xlsx"><button id="refresh" hidden>Đọc lại từ OneDrive</button></div>
+<details><summary>Dùng liên kết OneDrive</summary><input type="url" id="link" placeholder="Dán liên kết OneDrive" autocomplete="off" aria-label="Liên kết OneDrive"><div class="row" style="margin-top:10px"><button id="fetchFile">Đọc liên kết</button><button id="open">Mở Excel Online ↗</button></div>
+<small>Nếu Microsoft chặn đọc trực tiếp, mở Excel Online, tải xuống một bản sao rồi chọn tệp ở trên. Liên kết chỉ dùng trong phiên này.</small></details>
+<small>Đọc cả dòng ẩn trong “Dữ liệu thực hiện”. Dữ liệu được xử lý trên thiết bị.</small></section>
+<section><h2>Tuần báo cáo</h2><div class="row"><button id="back" aria-label="Lùi một tuần">←</button><input type="date" id="day" aria-label="Chọn ngày trong tuần"><button id="next" aria-label="Tiến một tuần">→</button><button id="recent">Tuần vừa qua</button></div>
+<p id="period"></p><div role="status" id="msg"></div></section>
+<section id="result" hidden><h2 id="total"></h2><p>PKD-Đón tiễn · Đơn vị tính VND</p>
+<div class="scroll"><table><thead><tr><th rowspan="2">Nhóm khách</th><th colspan="2">Tuần trước</th><th colspan="2">Tuần này</th><th colspan="3">Tăng / Giảm</th></tr><tr><th>SL</th><th>Tổng DS</th><th>SL</th><th>Tổng DS</th><th>SL</th><th>DS</th><th>Tỷ lệ doanh thu</th></tr></thead><tbody id="rows"></tbody></table></div>
+<label for="note"><b>Đánh giá lượng khách trong tuần</b></label><textarea id="note" rows="3" maxlength="450"></textarea>
+<button class="blue" id="save">Xuất Excel</button></section></div></main>
+<script src="https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js" integrity="sha384-Pqp51FUN2/qzfxZxBCtF0stpc9ONI6MYZpVqmo8m20SoaQCzf+arZvACkLkirlPz" crossorigin="anonymous"></script>
+<script>
+'use strict';
+const $=id=>document.getElementById(id);
+async function access(){
+ try{
+ const st=JSON.parse(localStorage.getItem('fasttrack_staff_pin_session_v1')||'null');
+ if(!st?.token)return location.replace('index.html?next=bao-cao.html');
+ const r=await fetch('https://xyhvgttywjleirsiabve.supabase.co/functions/v1/staff-admin',{method:'POST',headers:{'Content-Type':'application/json',apikey:'sb_publishable_mM4JKOVatzvH8dfNHA92lw_s1Z-OMrP',Authorization:'Bearer '+st.token},body:JSON.stringify({action:'can_manage'})});
+ if(!r.ok||!(await r.json()).can_manage)throw Error();
+ $('auth').textContent='PKD-Đón tiễn · So sánh hai tuần từ thứ Hai đến Chủ nhật';
+ $('panel').hidden=false;
+ }catch{$('auth').textContent='Cần đăng nhập bằng tài khoản Quản lý hoặc Admin để xem báo cáo.'}
+}
+window.addEventListener('storage',e=>{if(!e.key||e.key==='fasttrack_staff_pin_session_v1')location.reload()});
+access();
+const DAY=86400000,iso=d=>new Date(d).toISOString().slice(0,10),vn=d=>iso(d).split('-').reverse().join('/'),mon=d=>d-(new Date(d).getUTCDay()+6)%7*DAY;
+const names=['Khách tiễn quốc nội','Khách đón quốc nội','Khách tiễn quốc tế','Khách đón quốc tế','TỔNG CỘNG'];
+const norm=v=>String(v??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/đ/g,'d').replace(/\s+/g,' ').trim();
+const fmt=n=>n.toLocaleString('vi-VN'),pct=n=>n==null?'—':n.toLocaleString('vi-VN',{style:'percent',minimumFractionDigits:2});
+let data=[],handles=[],source='',start,summary,busy=false;
+function status(s,bad=false){$('msg').textContent=s;$('msg').className=bad?'bad':''}
+function dateOf(v){
+ if(v instanceof Date)return Date.parse(iso(v));
+ if(typeof v==='number')return (Math.floor(v)-25569)*DAY;
+ const a=String(v).trim().match(/^(\d{1,2})[./-](\d{1,2}|[a-z]{3})[./-](\d{2,4})$/i);
+ if(!a)return /^\d{4}-\d\d-\d\d$/.test(v)?Date.parse(v):NaN;
+ const m=Number(a[2])||'jan feb mar apr may jun jul aug sep oct nov dec'.split(' ').indexOf(a[2].toLowerCase())+1;
+ const d=Date.UTC(+a[3]+(a[3].length===2?2000:0),m-1,+a[1]);
+ return new Date(d).getUTCMonth()===m-1?d:NaN
+}
+function number(v){
+ if(typeof v==='number')return v;
+ let s=String(v??'').trim();
+ return /^-?\d{1,3}([.,]\d{3})+$/.test(s)?Number(s.replace(/[.,]/g,'')):/^-?\d+$/.test(s)?Number(s):NaN
+}
+function group(s){
+ const a=/\bdon\b/.test(s),b=/\btien khach\b|^tien\b/.test(s),c=/quoc noi|noi dia/.test(s),d=s.includes('quoc te');
+ return a===b||c===d?-1:(d?2:0)+(a?1:0)
+}
+async function read(file){
+ if(!window.ExcelJS)throw Error('Không tải được thư viện Excel. Kiểm tra mạng và tải lại trang.');
+ const wb=new ExcelJS.Workbook();
+ await wb.xlsx.load(await file.arrayBuffer(),{ignoreNodes:['drawing','dataValidations','conditionalFormatting']});
+ const ws=wb.worksheets.find(w=>norm(w.name)==='du lieu thuc hien');
+ if(!ws)throw Error('Không tìm thấy sheet Dữ liệu thực hiện.');
+ const value=c=>{let v=c.value;return v&&typeof v==='object'&&('formula'in v||'sharedFormula'in v)?v.result:v?.richText?c.text:v};
+ const prices=new Map(),priceSheet=wb.worksheets.find(w=>norm(w.name)==='gia cap nhat');
+ priceSheet?.eachRow(r=>{let k=norm(value(r.getCell(5))),v=number(value(r.getCell(7)));if(k&&Number.isFinite(v)&&!prices.has(k))prices.set(k,v)});
+ const entries=[];let cols;
+ ws.eachRow((row,i)=>{
+ if(!cols){let a={};row.eachCell((c,j)=>a[norm(c.text)]=j);
+ if(['so luong','ngay','dich vu bay','thanh tien'].every(k=>a[k]))cols=a;return}
+ const get=k=>cols[k]?value(row.getCell(cols[k])):null;
+ const s=norm(get('dich vu bay')),q=number(get('so luong')),d=dateOf(get('ngay'));
+ if(!s&&!q||q===0||/^(tong cong|grand total|total)$/.test(s))return;
+ let cash=number(get('thanh tien')),price=number(get('don gia'));
+ if(!Number.isFinite(price))price=prices.get(s);
+ if(!Number.isFinite(cash)&&!row.getCell(cols['thanh tien']).value?.error)cash=price*q;
+ entries.push({d,q,cash,g:group(s),i})
+ });
+ if(!cols||!entries.length)throw Error('Thiếu cột Ngày, Số lượng, Dịch vụ bay, Thành tiền hoặc chưa có dữ liệu.');
+ return entries
+}
+function render(){
+ $('result').hidden=true;
+ if(!$('day').value)return status('Chọn ngày báo cáo.');
+ start=mon(Date.parse($('day').value));
+ $('period').textContent=vn(start)+' – '+vn(start+6*DAY)+' · So với '+vn(start-7*DAY)+' – '+vn(start-DAY);
+ if(busy)return;
+ if(!data.length)return status('Chưa chọn tệp doanh thu.');
+ const set=new Set(),bad=[],a=names.map(()=>[0,0,0,0]);
+ for(const {d,q,cash,g,i} of data){
+ if(d<start-7*DAY||d>=start+7*DAY)continue;
+ if(!Number.isFinite(d)||!Number.isInteger(q)||!Number.isFinite(cash)||g<0){bad.push(i);continue}
+ set.add(d);const j=d<start?0:2;
+ for(const k of [g,4]){a[k][j]+=q;a[k][j+1]+=cash}
+ }
+ if(bad.length)return status('Kiểm tra ngày, dịch vụ, số lượng hoặc thành tiền tại dòng '+bad.slice(0,10).join(', ')+' ('+bad.length+' dòng).',true);
+ const missing=Array.from({length:14},(_,i)=>start+(i-7)*DAY).filter(d=>!set.has(d));
+ if(!set.size)return status('Không có dữ liệu trong hai tuần đã chọn.',true);
+ status(source+' · '+set.size+'/14 ngày có dữ liệu.'+(missing.length?' Chưa có dòng cho '+missing.map(vn).join(', ')+'. Các ngày này đang tính bằng 0.':''),!!missing.length);
+ summary=a.map(([p,b,n,c])=>[p,b,n,c,n-p,c-b,b?(c-b)/b:null]);
+ $('rows').replaceChildren();
+ summary.forEach((r,i)=>{let tr=$('rows').insertRow();tr.insertCell().textContent=names[i];r.forEach((v,j)=>tr.insertCell().textContent=j===6?pct(v):fmt(v))});
+ const [p,b,n,c,d,f,rate]=summary[4];
+ $('total').textContent=fmt(n)+' khách · '+fmt(c)+' ₫';
+ $('note').value='Tuần này phục vụ '+fmt(n)+' khách, '+(d?(d>0?'tăng ':'giảm ')+fmt(Math.abs(d))+' khách':'bằng tuần trước')+'. Doanh thu đạt '+fmt(c)+' đồng'+(rate!=null?', '+(rate===0?'bằng tuần trước':(rate>0?'tăng ':'giảm ')+pct(Math.abs(rate))+' so với tuần trước'):'')+'.';
+ $('save').dataset.partial=missing.length?'yes':'no';$('result').hidden=false
+}
+function changeDay(d){$('day').value=iso(d);render()}
+$('day').onchange=render;$('back').onclick=()=>changeDay(start-7*DAY);$('next').onclick=()=>changeDay(start+7*DAY);
+$('recent').onclick=()=>changeDay(mon(Date.parse(iso(Date.now()+7*3600000)))-7*DAY);$('recent').click();
+async function loadFiles(get){
+ if(busy)return;busy=true;data=[];$('result').hidden=true;status('Đang đọc bảng doanh thu…');
+ try{
+ const files=await get(),seen=new Set(),entries=[];
+ for(const f of files){
+ const list=await read(f),days=new Set(list.map(e=>e.d));
+ for(const d of days){if(seen.has(d))throw Error('Hai tệp trùng ngày. Chọn các tệp có ngày khác nhau.');seen.add(d)}
+ entries.push(...list)
+ }
+ data=entries;source=files.map(f=>f.name).join(' + ');busy=false;render()
+ }catch(e){status(e.message||'Không đọc được tệp .xlsx.',true)}finally{busy=false;$('refresh').hidden=!handles.length}
+}
+const reload=()=>loadFiles(()=>Promise.all(handles.map(h=>h.getFile())));
+$('refresh').onclick=reload;
+$('pick').onclick=async()=>{
+ if(window.showOpenFilePicker)try{handles=await showOpenFilePicker({multiple:true,types:[{description:'Excel',accept:{'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet':['.xlsx']}}]});return reload()}catch(e){if(e.name==='AbortError')return}
+ $('files').click()
+};
+$('files').onchange=e=>{const list=[...e.target.files];if(list.length){handles=[];loadFiles(()=>list)}e.target.value=''};
+function link(){
+ try{const u=new URL($('link').value.trim());if(u.protocol==='https:'&&['onedrive.live.com','1drv.ms'].includes(u.hostname)&&!u.port&&!u.username&&!u.password)return u}catch{}
+ status('Dán liên kết https của onedrive.live.com hoặc 1drv.ms.',true)
+}
+$('open').onclick=()=>{const u=link();if(u)window.open(u.href,'_blank','noopener,noreferrer')};
+$('fetchFile').onclick=()=>{let u=link();if(!u)return;handles=[];loadFiles(async()=>{
+ try{u.searchParams.set('download','1');const r=await fetch(u,{credentials:'omit',referrerPolicy:'no-referrer',signal:AbortSignal.timeout(30000)});
+ const blob=await r.blob();if(!r.ok||await blob.slice(0,2).text()!=='PK')throw Error();
+ return [new File([blob],'OneDrive.xlsx')]}catch{throw Error('Không đọc trực tiếp được liên kết. Chọn tệp .xlsx trong thư mục OneDrive hoặc tải bản sao bằng nút Mở Excel Online.')}
+})};
+async function exportReport(){
+ const w=new ExcelJS.Workbook(),s=w.addWorksheet('Báo cáo tuần',{views:[{showGridLines:false}],pageSetup:{paperSize:9,orientation:'landscape',fitToPage:true,fitToWidth:1,fitToHeight:1,horizontalCentered:true,printArea:'A1:I15'}});
+ s.columns=[6,29,11,18,11,19,11,18,20].map(width=>({width}));
+ const cell=(a,v)=>s.getCell(a).value=v;
+ const merge=(a,v)=>{s.mergeCells(a);cell(a.split(':')[0],v)};
+ const title=d=>vn(d).split('/').map(Number).join(' tháng ').replace(/ tháng (\d{4})$/,' năm $1');
+ merge('A1:B2','TASECO AIRS\nTÂN SƠN NHẤT AIRPORT');merge('C1:G1','BÁO CÁO TUẦN');merge('C2:G2','Từ ngày '+title(start)+' đến ngày '+title(start+6*DAY));merge('A3:I3','Bộ phận: PKD-Đón tiễn');
+ merge('A4:A5','STT');merge('B4:B5','Tên đại lý');merge('C4:D4','Tuần trước');merge('E4:F4','Tuần này');merge('G4:I4','Tăng/ Giảm');
+ ['SL','Tổng DS','SL','Tổng DS','SL','DS','Tỷ lệ doanh thu'].forEach((v,j)=>cell('CDEFGHI'[j]+5,v));
+ cell('B6','Doanh Thu');
+ const formula=(addr,formula,result)=>cell(addr,{formula,result:result??'—'});
+ summary.forEach((r,i)=>{
+ const k=i+7;if(i<4)cell('A'+k,i+1);cell('B'+k,names[i]);
+ [...'CDEF'].forEach((c,j)=>i<4?cell(c+k,r[j]):formula(c+k,'SUM('+c+'7:'+c+'10)',r[j]));
+ formula('G'+k,'E'+k+'-C'+k,r[4]);formula('H'+k,'F'+k+'-D'+k,r[5]);formula('I'+k,'IF(D'+k+'=0,"—",H'+k+'/D'+k+')',r[6])
+ });
+ for(const c of 'DFHI')formula(c+6,c+11,summary[4]['CDEFGHI'.indexOf(c)]);
+ merge('A13:I13','Đánh giá lượng khách trong tuần:');merge('A14:I15',$('note').value);
+ const edge={style:'thin',color:{argb:'FF111111'}};
+ for(let i=1;i<=15;i++){
+ s.getRow(i).height=i===1?25:i===12?12:i>=14?32:20;
+ for(let j=1;j<=9;j++){
+ const c=s.getCell(i,j);c.font={name:'Times New Roman',size:i===1&&j>=3?17:11,bold:i!==2&&(i<=6||i===11||i===13)};
+ c.alignment={vertical:'middle',horizontal:i===3||i>=13||i>=7&&j===2?'left':i>=6&&i<=11&&j>=3?'right':'center',wrapText:i<=2||i>=13};
+ if(i>=4&&i<=11||i>=13)c.border={top:edge,left:edge,bottom:edge,right:edge};
+ if(i>=6&&i<=11&&j>=3)c.numFmt=j===9?'0.00%':'#,##0';
+ if(i>=7&&i<=10&&(j===5||j===6)||i===6&&j===6)c.fill={type:'pattern',pattern:'solid',fgColor:{argb:i===6?'FFBFBFBF':'FFFFFF00'}}
+ }}
+ s.getCell('A1').font={name:'Arial',size:10,bold:true,color:{argb:'FF13356B'}};
+ const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([await w.xlsx.writeBuffer()],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}));a.download='Bao-cao-tuan-'+iso(start)+'_'+iso(start+6*DAY)+'.xlsx';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),30000)
+}
+$('save').onclick=async()=>{if($('save').dataset.partial==='yes'&&!confirm('Có ngày chưa có dữ liệu. Vẫn xuất với các ngày này bằng 0?'))return;try{await exportReport()}catch(e){status('Không thể xuất Excel. '+e.message,true)}};
+</script></body></html>
