@@ -405,7 +405,8 @@ html body .sgn-guide>p{margin:4px 0;line-height:1.5}
  html body #aiMain .ai-header h1{font-size:19px;margin:0 0 4px}
  html body #aiMain .ai-header p{margin:0;font-size:13px}
 }
-</style><link rel="stylesheet" href="assets/css/sgn-menu-v2.css"></head>
+</style><link rel="stylesheet" href="assets/css/sgn-menu-v2.css"><style id="menu-default-closed">html body #ftApp:not(.ft-mobile-open) #ftSidebar{display:none!important}
+html body #ftApp:not(.ft-mobile-open) .ft-main{margin-left:0!important;width:100%!important;max-width:100%!important}</style></head>
 <body>
 <div class="ft-app" id="ftApp">
 <aside class="ft-sidebar sgn-menu" id="ftSidebar" aria-label="Điều hướng chính">
@@ -426,7 +427,7 @@ html body .sgn-guide>p{margin:4px 0;line-height:1.5}
  <button type="button" class="ft-nav-link ft-sidebar-logout" id="ftSidebarLogout" aria-label="Đăng xuất" title="Đăng xuất"><span class="ft-nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M10 4H4v16h6M9 12h12M16 7l5 5-5 5"/></svg></span><span>Đăng xuất</span></button>
 </aside>
 <div class="ft-main" id="ftMain">
-<header class="ft-topbar"><button class="ft-menu-toggle" id="ftMenuToggle" type="button" aria-label="Mở hoặc thu gọn menu" aria-controls="ftSidebar" aria-expanded="true"><span></span><span></span><span></span></button><div class="ft-top-context"><small>FAST TRACK SGN / OPERATIONS</small><b>Danh sách đón khách</b></div><div class="ft-top-spacer"></div><span class="who" id="who"></span><button class="secondary" id="logout">Đăng xuất</button></header>
+<header class="ft-topbar"><button class="ft-menu-toggle" id="ftMenuToggle" type="button" aria-label="Mở hoặc đóng menu" aria-controls="ftSidebar" aria-expanded="false"><span></span><span></span><span></span></button><div class="ft-top-context"><small>FAST TRACK SGN / OPERATIONS</small><b>Danh sách đón khách</b></div><div class="ft-top-spacer"></div><span class="who" id="who"></span><button class="secondary" id="logout">Đăng xuất</button></header>
 <div class="ft-content">
 <section id="loginRequired" class="panel" hidden><h2>Đăng nhập nhân viên</h2><p class="sub">Dùng tên đăng nhập và PIN được Quản lý/Quản trị viên cấp.</p><form id="loginForm"><div class="dialog-grid"><div class="field"><label>Tên đăng nhập</label><input id="loginUsername" autocomplete="username" required></div><div class="field"><label>PIN 4 chữ số</label><input id="loginPin" type="password" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" autocomplete="current-password" required></div></div><div class="actions"><button id="loginBtn" type="submit">Đăng nhập</button></div><div id="loginMessage" role="status"></div></form></section>
 <section id="appLoading" class="panel" hidden style="color:#21283c;background:#f7f8f4;padding:18px">
@@ -2021,13 +2022,13 @@ $("loginForm").addEventListener("submit",async e=>{e.preventDefault();const b=$(
 startApp();
 if("serviceWorker" in navigator)window.addEventListener("load",()=>navigator.serviceWorker.register("sw.js").catch(()=>{}));
 </script>
-<script id="ft-shell-navigation">(()=>{const app=document.getElementById("ftApp"),toggle=document.getElementById("ftMenuToggle"),side=document.getElementById("ftSidebar");if(!app||!toggle||!side)return;const mobile=window.matchMedia("(max-width: 680px)");const sync=()=>toggle.setAttribute("aria-expanded",String(mobile.matches?app.classList.contains("ft-mobile-open"):!app.classList.contains("ft-collapsed")));sync();toggle.addEventListener("click",()=>{if(mobile.matches)app.classList.toggle("ft-mobile-open");else app.classList.toggle("ft-collapsed");sync();});document.addEventListener("click",e=>{if(app.classList.contains("ft-mobile-open")&&!e.target.closest("#ftSidebar")&&!e.target.closest("#ftMenuToggle")){app.classList.remove("ft-mobile-open");sync();}});document.addEventListener("keydown",e=>{if(e.key==="Escape"&&app.classList.contains("ft-mobile-open")){app.classList.remove("ft-mobile-open");sync();toggle.focus();}});mobile.addEventListener("change",()=>{app.classList.remove("ft-mobile-open");sync();});
+<script id="ft-shell-navigation">(()=>{const app=document.getElementById("ftApp"),toggle=document.getElementById("ftMenuToggle"),side=document.getElementById("ftSidebar");if(!app||!toggle||!side)return;const mobile=window.matchMedia("(max-width: 680px)");const sync=()=>toggle.setAttribute("aria-expanded",String(app.classList.contains("ft-mobile-open")));sync();toggle.addEventListener("click",()=>{app.classList.toggle("ft-mobile-open");sync();});document.addEventListener("click",e=>{if(app.classList.contains("ft-mobile-open")&&!e.target.closest("#ftSidebar")&&!e.target.closest("#ftMenuToggle")){app.classList.remove("ft-mobile-open");sync();}});document.addEventListener("keydown",e=>{if(e.key==="Escape"&&app.classList.contains("ft-mobile-open")){app.classList.remove("ft-mobile-open");sync();toggle.focus();}});mobile.addEventListener("change",()=>{app.classList.remove("ft-mobile-open");sync();});
 // Mobile edge swipe: preserve vertical scrolling and table gestures.
 let swipe=null;
 document.addEventListener("touchstart",e=>{
  if(!mobile.matches||e.touches.length!==1){swipe=null;return;}
  const t=e.touches[0],open=app.classList.contains("ft-mobile-open");
- if(side.getClientRects().length===0||(!open&&t.clientX>28)||(open&&!side.contains(e.target))||e.target.closest("input,textarea,select,[contenteditable=true]")){swipe=null;return;}
+ if(side.getClientRects().length===0||!open||(open&&!side.contains(e.target))||e.target.closest("input,textarea,select,[contenteditable=true]")){swipe=null;return;}
  swipe={x:t.clientX,y:t.clientY,open};
 },{passive:true});
 document.addEventListener("touchmove",e=>{

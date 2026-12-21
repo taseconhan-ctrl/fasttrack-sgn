@@ -443,7 +443,8 @@ function sgnFrame(renderView){
   if(!pending)pending=requestAnimationFrame(()=>{pending=0;renderView()});
  };
 }
-</script><link rel="stylesheet" href="assets/css/sgn-menu-v2.css"></head>
+</script><link rel="stylesheet" href="assets/css/sgn-menu-v2.css"><style id="menu-default-closed">html body #ftApp:not(.ft-mobile-open) #ftSidebar{display:none!important}
+html body #ftApp:not(.ft-mobile-open) .ft-main{margin-left:0!important;width:100%!important;max-width:100%!important}</style></head>
 <body>
 <div class="ft-app" id="ftApp">
 <aside class="ft-sidebar sgn-menu" id="ftSidebar" aria-label="Điều hướng chính">
@@ -462,7 +463,7 @@ function sgnFrame(renderView){
 <a class="ft-nav-link" id="staffManagementNav" href="quan-ly-tai-khoan.html" hidden title="Quản lý tài khoản" aria-label="Quản lý tài khoản"><span class="ft-nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4a4 4 0 1 0 0 8 4 4 0 1 0 0-8ZM2 20a7 5 0 0 1 14 0M16 5a4 4 0 0 1 0 7M18 15q4 1 4 5"/></svg></span><span>Quản lý tài khoản</span></a>
 <a class="ft-nav-link" href="index.html?settings=pin" title="Đổi mã PIN" aria-label="Đổi mã PIN"><span class="ft-nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 10h12a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2ZM8 10V7a4 4 0 1 1 8 0v3M12 14v3"/></svg></span><span>Đổi mã PIN</span></a><span class="ft-nav-label" id="staffManagementNavLabel" hidden>Quản trị</span></nav><div class="ft-sidebar-foot"><span class="ft-status-dot"></span><span>Fast Track SGN</span></div>
  <button type="button" class="ft-nav-link ft-sidebar-logout" id="ftSidebarLogout" aria-label="Đăng xuất" title="Đăng xuất"><span class="ft-nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M10 4H4v16h6M9 12h12M16 7l5 5-5 5"/></svg></span><span>Đăng xuất</span></button>
-</aside><div class="ft-main" id="ftMain"><header class="ft-topbar"><button class="ft-menu-toggle" id="ftMenuToggle" type="button" aria-label="Mở hoặc thu gọn menu" aria-controls="ftSidebar" aria-expanded="true"><span></span><span></span><span></span></button><div class="ft-top-context"><small>FAST TRACK SGN / OPERATIONS</small><b>Làm Danh Sách</b></div><div class="ft-top-spacer"></div></header><div class="ft-content">
+</aside><div class="ft-main" id="ftMain"><header class="ft-topbar"><button class="ft-menu-toggle" id="ftMenuToggle" type="button" aria-label="Mở hoặc đóng menu" aria-controls="ftSidebar" aria-expanded="false"><span></span><span></span><span></span></button><div class="ft-top-context"><small>FAST TRACK SGN / OPERATIONS</small><b>Làm Danh Sách</b></div><div class="ft-top-spacer"></div></header><div class="ft-content">
 <main>
 
 <section class="panel">
@@ -642,10 +643,10 @@ $("serviceDate").value=new Date().toLocaleDateString("en-CA");loadCloud().catch(
 
 <script id="ft-shell-navigation">(()=>{const app=document.getElementById("ftApp"),toggle=document.getElementById("ftMenuToggle"),side=document.getElementById("ftSidebar");if(!app||!toggle||!side)return;
 const mobile=window.matchMedia("(max-width: 680px)");
-const sync=()=>toggle.setAttribute("aria-expanded",String(mobile.matches?app.classList.contains("ft-mobile-open"):!app.classList.contains("ft-collapsed")));
+const sync=()=>toggle.setAttribute("aria-expanded",String(app.classList.contains("ft-mobile-open")));
 sync();
 toggle.setAttribute("aria-controls","ftSidebar");
-toggle.addEventListener("click",()=>{if(mobile.matches)app.classList.toggle("ft-mobile-open");else app.classList.toggle("ft-collapsed");sync();});
+toggle.addEventListener("click",()=>{app.classList.toggle("ft-mobile-open");sync();});
 document.addEventListener("click",e=>{if(app.classList.contains("ft-mobile-open")&&!e.target.closest("#ftSidebar")&&!e.target.closest("#ftMenuToggle")){app.classList.remove("ft-mobile-open");sync();}});
 document.addEventListener("keydown",e=>{if(e.key==="Escape"&&app.classList.contains("ft-mobile-open")){app.classList.remove("ft-mobile-open");sync();toggle.focus();}});
 mobile.addEventListener("change",()=>{app.classList.remove("ft-mobile-open");sync();});
@@ -654,7 +655,7 @@ let swipe=null;
 document.addEventListener("touchstart",e=>{
  if(!mobile.matches||e.touches.length!==1){swipe=null;return;}
  const t=e.touches[0],open=app.classList.contains("ft-mobile-open");
- if(side.getClientRects().length===0||(!open&&t.clientX>28)||(open&&!side.contains(e.target))||e.target.closest("input,textarea,select,[contenteditable=true]")){swipe=null;return;}
+ if(side.getClientRects().length===0||!open||(open&&!side.contains(e.target))||e.target.closest("input,textarea,select,[contenteditable=true]")){swipe=null;return;}
  swipe={x:t.clientX,y:t.clientY,open};
 },{passive:true});
 document.addEventListener("touchmove",e=>{

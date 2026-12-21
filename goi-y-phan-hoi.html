@@ -41,7 +41,8 @@ html body .sgn-guide>p{margin:4px 0;line-height:1.5}
  html body #aiMain .ai-header h1{font-size:19px;margin:0 0 4px}
  html body #aiMain .ai-header p{margin:0;font-size:13px}
 }
-</style><link rel="stylesheet" href="assets/css/sgn-menu-v2.css"></head>
+</style><link rel="stylesheet" href="assets/css/sgn-menu-v2.css"><style id="menu-default-closed">html body #ftApp:not(.ft-mobile-open) #ftSidebar{display:none!important}
+html body #ftApp:not(.ft-mobile-open) .ft-main{margin-left:0!important;width:100%!important;max-width:100%!important}</style></head>
 <body>
 <div id="ftApp" class="ft-app">
 <aside class="ft-sidebar sgn-menu" id="ftSidebar" aria-label="Điều hướng chính">
@@ -91,14 +92,16 @@ const tokenKey="fasttrack_staff_pin_session_v1";
 const app=$("ftApp"),small=matchMedia("(max-width:900px)");
 function readSession(){try{const v=JSON.parse(localStorage.getItem(tokenKey)||"null");return v&&v.token&&Date.parse(v.expiresAt)>Date.now()?v:null}catch{return null}}
 function menu(open){app.classList.toggle("ft-mobile-open",Boolean(open));$("ftMenuToggle").setAttribute("aria-expanded",String(Boolean(open)));}
-$("ftMenuToggle").addEventListener("click",()=>small.matches?menu(!app.classList.contains("ft-mobile-open")):app.classList.toggle("ft-collapsed"));
+$("ftMenuToggle").addEventListener("click",()=>menu(!app.classList.contains("ft-mobile-open")));
+document.addEventListener("keydown",e=>{if(e.key==="Escape"&&app.classList.contains("ft-mobile-open")){menu(false);$("ftMenuToggle").focus();}});
+document.addEventListener("click",e=>{if(!e.target.closest("#ftSidebar,#ftMenuToggle"))menu(false);});
 $("overlay").addEventListener("click",()=>menu(false));
 if($("ftOperationsToggle")&&$("ftOperationsChildren"))$("ftOperationsToggle").addEventListener("click",()=>{const b=$("ftOperationsToggle"),g=$("ftOperationsChildren"),open=g.hidden;g.hidden=!open;b.setAttribute("aria-expanded",String(open));});
 $("logout").addEventListener("click",()=>{localStorage.removeItem(tokenKey);location.href="index.html";});
 let touch=null;
-document.addEventListener("touchstart",e=>{if(!small.matches||e.touches.length!==1){touch=null;return;}const t=e.touches[0],opened=app.classList.contains("ft-mobile-open");touch=(!opened&&t.clientX<=25)||(opened&&$("ftSidebar").contains(e.target))?{x:t.clientX,y:t.clientY,opened}:null;},{passive:true});
+document.addEventListener("touchstart",e=>{if(!small.matches||e.touches.length!==1){touch=null;return;}const t=e.touches[0],opened=app.classList.contains("ft-mobile-open");touch=(opened&&$("ftSidebar").contains(e.target))?{x:t.clientX,y:t.clientY,opened}:null;},{passive:true});
 document.addEventListener("touchmove",e=>{if(!touch||!e.cancelable||e.touches.length!==1)return;const t=e.touches[0],dx=t.clientX-touch.x,dy=t.clientY-touch.y;if(Math.abs(dx)>12&&Math.abs(dx)>Math.abs(dy)*1.4)e.preventDefault();},{passive:false});
-document.addEventListener("touchend",e=>{const start=touch;touch=null;if(!start||e.changedTouches.length!==1)return;const t=e.changedTouches[0],dx=t.clientX-start.x,dy=t.clientY-start.y;if(Math.abs(dx)>65&&Math.abs(dx)>Math.abs(dy)*1.5){if(dx>0&&!start.opened)menu(true);if(dx<0&&start.opened)menu(false);}});
+document.addEventListener("touchend",e=>{const start=touch;touch=null;if(!start||e.changedTouches.length!==1)return;const t=e.changedTouches[0],dx=t.clientX-start.x,dy=t.clientY-start.y;if(Math.abs(dx)>65&&Math.abs(dx)>Math.abs(dy)*1.5){if(dx<0&&start.opened)menu(false);}});
 async function request(name,body,signal){
  const st=readSession();if(!st)throw Error("Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.");
  const response=await fetch(apiBase+name,{method:"POST",headers:{"Content-Type":"application/json","apikey":publishable,"Authorization":"Bearer "+st.token},body:JSON.stringify(body),signal:signal});
