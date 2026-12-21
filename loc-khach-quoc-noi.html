@@ -76,10 +76,15 @@ html body .sgn-guide>p{margin:4px 0;line-height:1.5}
 <main class="ft-content" id="aiMain" hidden><div class="ai-header"><h1>Lọc khách quốc nội</h1></div>
 <div id="domTabs" role="tablist" aria-label="Loại danh sách">
 <button id="internalTab" role="tab" aria-controls="internalPanel" aria-selected="true">Lọc lối nội bộ</button>
-<button id="counterTab" role="tab" aria-controls="counterPanel" aria-selected="false" tabindex="-1">Lọc xin quầy</button>
+<button id="counterTab" role="tab" aria-controls="counterPanel" aria-selected="false" tabindex="-1">Lọc khách quầy 69</button>
 </div>
 <div role="tabpanel" id="internalPanel" aria-labelledby="internalTab"><p>Dán tin nhắn hoặc chọn ảnh Zalo để lọc khách.</p><section class="panel"><label for="zaloImages">Ảnh chụp màn hình Zalo</label><input id="zaloImages" type="file" accept="image/*" multiple><div class="row"><button class="btn secondary" id="readZalo" type="button">Đọc ảnh Zalo</button></div><p class="tip">Ảnh được nhận diện ngay trên thiết bị bằng OCR, không gửi ảnh lên Gemini. Kiểm tra văn bản trước khi lọc. Cần mạng để tải bộ nhận diện lần đầu.</p><label for="bookingInput">Dán danh sách booking</label><textarea id="bookingInput" spellcheck="false" autocapitalize="off" placeholder="Dán danh sách booking vào đây..." style="min-height:clamp(130px,22vh,220px)"></textarea><div class="row"><button class="btn" id="parseDomestic">Lọc danh sách</button><button class="btn secondary" id="copyDomestic" disabled>Sao chép Excel</button></div><div id="status" class="status" role="status">Sẵn sàng lọc.</div></section><section class="panel" id="domesticResults" hidden><div class="row" id="domesticFilters" hidden><label>Tháng <select id="domesticMonth"></select></label><label>Ngày <select id="domesticDay"></select></label><button class="btn secondary" id="domesticReset">Tất cả</button></div><div style="overflow:auto"><table id="domesticTable" style="border-collapse:collapse;width:100%;white-space:nowrap"></table></div><div id="domesticWarnings" class="tip"></div></section></div>
-<section class="panel" role="tabpanel" id="counterPanel" aria-labelledby="counterTab" hidden><strong>Lọc xin quầy</strong><p>Chức năng này sẽ được cập nhật sau.</p></section></main></div></div>
+<section class="panel" role="tabpanel" id="counterPanel" aria-labelledby="counterTab" hidden><style>#counterPanel td,#counterPanel th{padding:7px;border-bottom:1px solid #dae5ef;text-align:left;white-space:nowrap}#counterPanel input:not([type=checkbox]){width:auto;max-width:100%;padding:6px;border:1px solid #bbcde1;border-radius:7px}#counterPanel input[type=checkbox]{width:18px;height:18px;vertical-align:middle}#counterPanel tr.warn{background:#fff2ce}</style>
+<label for="qText">Tin nhắn xin quầy 69</label><textarea id="qText" placeholder="Dán nhiều tin nhắn Zalo có Tên khách, Chuyến bay, Ngày bay…" style="min-height:160px"></textarea>
+<div class="row"><label>Tháng báo cáo <input type="month" id="qMonth"></label><button class="btn" id="qParse">Lọc danh sách</button><button class="btn secondary" id="qClear">Xóa</button></div>
+<p class="tip">Ngày thiếu năm dùng năm báo cáo. Chỉ xuất dòng đã chọn có ngày thuộc tháng báo cáo. Khách chỉ xin ghế mặc định bỏ chọn. Ghi chú “Xin chỗ và hành lý” lấy theo mẫu tháng 10, có thể sửa trước khi xuất. Bộ lọc chỉ thay đổi phần xem trước. Dữ liệu được xử lý trên thiết bị.</p>
+<div class="row"><select id="qFilter" aria-label="Hiển thị"><option value="">Tất cả</option><option>Xin quầy</option><option>Thiếu ngày</option><option>Chỉ ghế</option><option>Kiểm tra</option><option>Được xuất</option></select><button id="qExport" class="btn" disabled>Xuất Excel</button></div>
+<div id="qStatus" role="status" class="status"></div><div style="overflow:auto"><table id="qTable" style="border-collapse:collapse"></table></div></section></main></div></div>
 <script>
 (function(){
 "use strict";
@@ -188,9 +193,130 @@ init();
 })();
 </script>
 <script id="domestic-manager-nav">(()=>{async function check(){const links=document.querySelectorAll("[data-domestic-manager]");for(const a of links){a.hidden=true;a.style.setProperty("display","none","important")}try{const st=JSON.parse(localStorage.getItem("fasttrack_staff_pin_session_v1")||"null");if(!st?.token)return;const r=await fetch("https://xyhvgttywjleirsiabve.supabase.co/functions/v1/staff-admin",{method:"POST",headers:{"Content-Type":"application/json","apikey":"sb_publishable_mM4JKOVatzvH8dfNHA92lw_s1Z-OMrP","Authorization":"Bearer "+st.token},body:JSON.stringify({action:"can_manage"})});const v=await r.json();if(r.ok&&v.can_manage){for(const a of links){a.hidden=false;a.style.removeProperty("display")}}}catch{}}check();window.addEventListener("storage",check);window.addEventListener("focus",check)})();</script><script>
+(()=>{function parseCounter(raw){
+ const rows=[], warnings=[];
+ const header=/^(?:họ\s+tên|tên(?:\s+khách)?)[ \t]*(?::|$)/im;
+ for(const block of raw.normalize("NFC").replace(/\r/g,"").replace(/^[ \t]+/gm,"").split(/(?=^(?:họ tên|tên(?: khách)?)[ \t]*(?::|$))/gim)){
+ if(!header.test(block))continue;
+ const f=block.match(/chuyến bay\s*:[ \t]*([a-z0-9]{2})\s*(\d{1,4})/i);
+ const t=block.match(/giờ bay\s*:[ \t]*(\d{1,2})(?:[:.h](\d{2})?)?/i);
+ const d=block.match(/\b(\d{1,2})\/(\d{1,2})(?:\/(\d{4}))?\b/);
+ const pad=n=>String(n).padStart(2,"0");
+ const day=d?pad(d[1])+"/"+pad(d[2])+(d[3]?"/"+d[3]:""):"Thiếu ngày";
+ const flight=f?f[1].toUpperCase()+f[2]:"";
+ const time=t?pad(t[1])+":"+(t[2]||"00"):"";
+ const note=block.match(/(?:ghi chú|yêu cầu)\s*:[ \t]*([^@\n]*)/i)?.[1]||"";
+ const desk=/quầy/i.test(note),seat=/ghế/i.test(note);
+ const type=desk?(seat?"Quầy + ghế":"Quầy"):seat?"Chỉ ghế":"Kiểm tra";
+ const people=[];
+ for(let line of block.replace(header,"").split("\n")){
+ line=line.trim().replace(/^\d+[.)]\s*/,"");
+ if(!line||line.startsWith("@"))continue;
+ const code=line.match(/^(?:code|mđc|mã đặt chỗ)\s*:\s*([a-z0-9]{6})?\b/i);
+ if(code){if(code[1])for(const p of people)if(!p.code)p.code=code[1].toUpperCase();continue}
+ if(/^(?:chuyến bay|giờ bay|ga|nhà ga|terminal|ghi chú|yêu cầu|em |nhờ |dạ |code|mđc|mã đặt chỗ)/i.test(line))continue;
+ const m=line.match(/(?:\s*[-(]\s*|\s{2,}|\s+(?=[a-z0-9]*\d))([a-z0-9]{6})\s*\)?$/i);
+ const name=(m?line.slice(0,m.index):line).replace(/[.\s]+$/,"").trim();
+ if(name)people.push({name,code:m?m[1].toUpperCase():""});
+ }
+ if(!people.length||!flight||!time||people.some(p=>!p.code))warnings.push(flight||"Thiếu chuyến");
+ for(const p of people)rows.push([day,time,flight,p.name,p.code,type,note.trim(),/ngoại giao/i.test(block)?"Ngoại giao":"",block.match(/(?:ga|terminal)\s*:\s*(T\d)/i)?.[1]||""]);
+ }
+ return {rows,warnings};
+}
+function excel69(data,y,m){
+ const files={"docProps/app.xml":"<Properties xmlns=\"http://schemas.openxmlformats.org/officeDocument/2006/extended-properties\"><Application>Microsoft Excel Compatible / Openpyxl 3.1.5</Application><AppVersion>3.1</AppVersion></Properties>","docProps/core.xml":"<cp:coreProperties xmlns:cp=\"http://schemas.openxmlformats.org/package/2006/metadata/core-properties\"><dc:creator xmlns:dc=\"http://purl.org/dc/elements/1.1/\">openpyxl</dc:creator><dcterms:created xmlns:dcterms=\"http://purl.org/dc/terms/\" xmlns:xsi=\"http://www.w3.org/2001/XMLSchema-instance\" xsi:type=\"dcterms:W3CDTF\">2026-12-21T03:10:38Z</dcterms:created><dcterms:modified xmlns:dcterms=\"http://purl.org/dc/terms/\" xmlns:xsi=\"http://www.w3.org/2001/XMLSchema-instance\" xsi:type=\"dcterms:W3CDTF\">2026-12-21T03:10:38Z</dcterms:modified></cp:coreProperties>","xl/worksheets/sheet1.xml":"<worksheet xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"><sheetPr><outlinePr summaryBelow=\"1\" summaryRight=\"1\"/><pageSetUpPr fitToPage=\"1\"/></sheetPr><dimension ref=\"A1:E6\"/><sheetViews><sheetView workbookViewId=\"0\"><selection activeCell=\"A1\" sqref=\"A1\"/></sheetView></sheetViews><sheetFormatPr baseColWidth=\"8\" defaultRowHeight=\"15\"/><cols><col width=\"5\" customWidth=\"1\" min=\"1\" max=\"1\"/><col width=\"27.6640625\" customWidth=\"1\" min=\"2\" max=\"2\"/><col width=\"15.88671875\" customWidth=\"1\" min=\"3\" max=\"3\"/><col width=\"17.5546875\" customWidth=\"1\" min=\"4\" max=\"4\"/><col width=\"20.5546875\" customWidth=\"1\" min=\"5\" max=\"5\"/></cols><sheetData><row r=\"1\" ht=\"25.5\" customHeight=\"1\"><c r=\"A1\" t=\"n\"><v>11</v></c><c r=\"B1\" s=\"1\" t=\"n\"><v>12</v></c><c r=\"C1\" t=\"n\"><v>13</v></c><c r=\"D1\" t=\"n\"><v>14</v></c><c r=\"E1\" t=\"n\"><v>15</v></c></row><row r=\"2\" ht=\"15\" customHeight=\"1\"><c r=\"A2\" t=\"n\"><v>21</v></c><c r=\"B2\" s=\"2\" t=\"n\"><v>22</v></c><c r=\"C2\" t=\"n\"><v>23</v></c><c r=\"D2\" t=\"n\"><v>24</v></c><c r=\"E2\" t=\"n\"><v>25</v></c></row><row r=\"3\" ht=\"15\" customHeight=\"1\"><c r=\"A3\" s=\"3\" t=\"n\"><v>31</v></c><c r=\"B3\" s=\"4\" t=\"n\"><v>32</v></c><c r=\"C3\" s=\"5\" t=\"n\"><v>33</v></c><c r=\"D3\" s=\"3\" t=\"n\"><v>34</v></c><c r=\"E3\" s=\"3\" t=\"n\"><v>35</v></c></row><row r=\"4\" ht=\"15\" customHeight=\"1\"><c r=\"A4\" s=\"6\" t=\"n\"><v>41</v></c><c r=\"B4\" s=\"7\" t=\"n\"><v>42</v></c><c r=\"C4\" s=\"8\" t=\"n\"><v>43</v></c><c r=\"D4\" s=\"9\" t=\"n\"><v>44</v></c><c r=\"E4\" s=\"10\" t=\"n\"><v>45</v></c></row><row r=\"5\" ht=\"15\" customHeight=\"1\"><c r=\"A5\" s=\"11\" t=\"n\"><v>51</v></c><c r=\"B5\" s=\"12\" t=\"n\"><v>52</v></c><c r=\"C5\" s=\"13\" t=\"n\"><v>53</v></c><c r=\"D5\" s=\"14\" t=\"n\"><v>54</v></c><c r=\"E5\" s=\"15\" t=\"n\"><v>55</v></c></row><row r=\"6\" ht=\"15\" customHeight=\"1\"><c r=\"A6\" t=\"n\"><v>61</v></c><c r=\"B6\" s=\"16\" t=\"n\"><v>62</v></c><c r=\"C6\" t=\"n\"><v>63</v></c><c r=\"D6\" s=\"17\" t=\"n\"><v>64</v></c><c r=\"E6\" t=\"n\"><v>65</v></c></row></sheetData><pageMargins left=\"0.75\" right=\"0.75\" top=\"1\" bottom=\"1\" header=\"0.5\" footer=\"0.5\"/><pageSetup fitToHeight=\"0\" fitToWidth=\"1\"/></worksheet>","xl/styles.xml":"<styleSheet xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"><numFmts count=\"2\"><numFmt numFmtId=\"164\" formatCode=\"mm/dd/yy;@\"/><numFmt numFmtId=\"165\" formatCode=\"dd/mm/yyyy\"/></numFmts><fonts count=\"7\"><font><name val=\"Calibri\"/><family val=\"2\"/><color theme=\"1\"/><sz val=\"11\"/><scheme val=\"minor\"/></font><font><name val=\"Times New Roman\"/><family val=\"1\"/><b val=\"1\"/><color theme=\"1\"/><sz val=\"15\"/></font><font><name val=\"Times New Roman\"/><family val=\"1\"/><i val=\"1\"/><color theme=\"1\"/><sz val=\"11\"/></font><font><name val=\"Times New Roman\"/><family val=\"1\"/><b val=\"1\"/><color theme=\"1\"/><sz val=\"11\"/></font><font><name val=\"Times New Roman\"/><family val=\"1\"/><color theme=\"1\"/><sz val=\"10\"/></font><font><name val=\"Times New Roman\"/><family val=\"1\"/><color rgb=\"FF000000\"/><sz val=\"10\"/></font><font><name val=\"Times New Roman\"/><family val=\"1\"/><color theme=\"1\"/><sz val=\"11\"/></font></fonts><fills count=\"4\"><fill><patternFill/></fill><fill><patternFill patternType=\"gray125\"/></fill><fill><patternFill patternType=\"solid\"><fgColor theme=\"0\"/><bgColor indexed=\"64\"/></patternFill></fill><fill><patternFill patternType=\"solid\"><fgColor theme=\"0\" tint=\"-0.1499984740745262\"/><bgColor indexed=\"64\"/></patternFill></fill></fills><borders count=\"2\"><border><left/><right/><top/><bottom/><diagonal/></border><border><left style=\"thin\"><color indexed=\"64\"/></left><right style=\"thin\"><color indexed=\"64\"/></right><top style=\"thin\"><color indexed=\"64\"/></top><bottom style=\"thin\"><color indexed=\"64\"/></bottom><diagonal/></border></borders><cellStyleXfs count=\"1\"><xf numFmtId=\"0\" fontId=\"0\" fillId=\"0\" borderId=\"0\"/></cellStyleXfs><cellXfs count=\"18\"><xf numFmtId=\"0\" fontId=\"0\" fillId=\"0\" borderId=\"0\" pivotButton=\"0\" quotePrefix=\"0\" xfId=\"0\"/><xf numFmtId=\"0\" fontId=\"1\" fillId=\"2\" borderId=\"0\" applyAlignment=\"1\" pivotButton=\"0\" quotePrefix=\"0\" xfId=\"0\"><alignment horizontal=\"center\"/></xf><xf numFmtId=\"0\" fontId=\"2\" fillId=\"2\" borderId=\"0\" applyAlignment=\"1\" pivotButton=\"0\" quotePrefix=\"0\" xfId=\"0\"><alignment horizontal=\"center\"/></xf><xf numFmtId=\"0\" fontId=\"3\" fillId=\"2\" borderId=\"1\" applyAlignment=\"1\" pivotButton=\"0\" quotePrefix=\"0\" xfId=\"0\"><alignment horizontal=\"center\"/></xf><xf numFmtId=\"0\" fontId=\"3\" fillId=\"2\" borderId=\"1\" applyAlignment=\"1\" pivotButton=\"0\" quotePrefix=\"0\" xfId=\"0\"><alignment horizontal=\"left\"/></xf><xf numFmtId=\"164\" fontId=\"3\" fillId=\"2\" borderId=\"1\" applyAlignment=\"1\" pivotButton=\"0\" quotePrefix=\"0\" xfId=\"0\"><alignment horizontal=\"center\"/></xf><xf numFmtId=\"0\" fontId=\"4\" fillId=\"2\" borderId=\"1\" applyAlignment=\"1\" pivotButton=\"0\" quotePrefix=\"0\" xfId=\"0\"><alignment horizontal=\"center\"/></xf><xf numFmtId=\"0\" fontId=\"5\" fillId=\"2\" borderId=\"1\" applyAlignment=\"1\" pivotButton=\"0\" quotePrefix=\"0\" xfId=\"0\"><alignment horizontal=\"left\" vertical=\"center\" wrapText=\"1\"/></xf><xf numFmtId=\"165\" fontId=\"4\" fillId=\"2\" borderId=\"1\" applyAlignment=\"1\" pivotButton=\"0\" quotePrefix=\"0\" xfId=\"0\"><alignment horizontal=\"center\"/></xf><xf numFmtId=\"0\" fontId=\"4\" fillId=\"2\" borderId=\"1\" applyAlignment=\"1\" pivotButton=\"0\" quotePrefix=\"0\" xfId=\"0\"><alignment horizontal=\"center\" vertical=\"center\" wrapText=\"1\"/></xf><xf numFmtId=\"0\" fontId=\"4\" fillId=\"2\" borderId=\"1\" pivotButton=\"0\" quotePrefix=\"0\" xfId=\"0\"/><xf numFmtId=\"0\" fontId=\"6\" fillId=\"2\" borderId=\"1\" applyAlignment=\"1\" pivotButton=\"0\" quotePrefix=\"0\" xfId=\"0\"><alignment horizontal=\"center\"/></xf><xf numFmtId=\"14\" fontId=\"3\" fillId=\"3\" borderId=\"1\" applyAlignment=\"1\" pivotButton=\"0\" quotePrefix=\"0\" xfId=\"0\"><alignment horizontal=\"center\"/></xf><xf numFmtId=\"164\" fontId=\"3\" fillId=\"3\" borderId=\"1\" applyAlignment=\"1\" pivotButton=\"0\" quotePrefix=\"0\" xfId=\"0\"><alignment horizontal=\"center\"/></xf><xf numFmtId=\"0\" fontId=\"6\" fillId=\"3\" borderId=\"1\" applyAlignment=\"1\" pivotButton=\"0\" quotePrefix=\"0\" xfId=\"0\"><alignment horizontal=\"center\" vertical=\"center\"/></xf><xf numFmtId=\"0\" fontId=\"6\" fillId=\"2\" borderId=\"1\" pivotButton=\"0\" quotePrefix=\"0\" xfId=\"0\"/><xf numFmtId=\"0\" fontId=\"3\" fillId=\"2\" borderId=\"0\" applyAlignment=\"1\" pivotButton=\"0\" quotePrefix=\"0\" xfId=\"0\"><alignment horizontal=\"left\"/></xf><xf numFmtId=\"0\" fontId=\"3\" fillId=\"2\" borderId=\"0\" applyAlignment=\"1\" pivotButton=\"0\" quotePrefix=\"0\" xfId=\"0\"><alignment horizontal=\"center\"/></xf></cellXfs><cellStyles count=\"1\"><cellStyle name=\"Normal\" xfId=\"0\" builtinId=\"0\" hidden=\"0\"/></cellStyles><tableStyles count=\"0\" defaultTableStyle=\"TableStyleMedium9\" defaultPivotStyle=\"PivotStyleLight16\"/><colors><indexedColors><rgbColor rgb=\"00000000\"/><rgbColor rgb=\"00FFFFFF\"/><rgbColor rgb=\"00FF0000\"/><rgbColor rgb=\"0000FF00\"/><rgbColor rgb=\"000000FF\"/><rgbColor rgb=\"00FFFF00\"/><rgbColor rgb=\"00FF00FF\"/><rgbColor rgb=\"0000FFFF\"/><rgbColor rgb=\"00000000\"/><rgbColor rgb=\"00FFFFFF\"/><rgbColor rgb=\"00FF0000\"/><rgbColor rgb=\"0000FF00\"/><rgbColor rgb=\"000000FF\"/><rgbColor rgb=\"00FFFF00\"/><rgbColor rgb=\"00FF00FF\"/><rgbColor rgb=\"0000FFFF\"/><rgbColor rgb=\"00800000\"/><rgbColor rgb=\"00008000\"/><rgbColor rgb=\"00000080\"/><rgbColor rgb=\"00808000\"/><rgbColor rgb=\"00800080\"/><rgbColor rgb=\"00008080\"/><rgbColor rgb=\"00C0C0C0\"/><rgbColor rgb=\"00808080\"/><rgbColor rgb=\"009999FF\"/><rgbColor rgb=\"00993366\"/><rgbColor rgb=\"00FFFFCC\"/><rgbColor rgb=\"00CCFFFF\"/><rgbColor rgb=\"00660066\"/><rgbColor rgb=\"00FF8080\"/><rgbColor rgb=\"000066CC\"/><rgbColor rgb=\"00CCCCFF\"/><rgbColor rgb=\"00000080\"/><rgbColor rgb=\"00FF00FF\"/><rgbColor rgb=\"00FFFF00\"/><rgbColor rgb=\"0000FFFF\"/><rgbColor rgb=\"00800080\"/><rgbColor rgb=\"00800000\"/><rgbColor rgb=\"00008080\"/><rgbColor rgb=\"000000FF\"/><rgbColor rgb=\"0000CCFF\"/><rgbColor rgb=\"00CCFFFF\"/><rgbColor rgb=\"00CCFFCC\"/><rgbColor rgb=\"00FFFF99\"/><rgbColor rgb=\"0099CCFF\"/><rgbColor rgb=\"00FF99CC\"/><rgbColor rgb=\"00CC99FF\"/><rgbColor rgb=\"00FFCC99\"/><rgbColor rgb=\"003366FF\"/><rgbColor rgb=\"0033CCCC\"/><rgbColor rgb=\"0099CC00\"/><rgbColor rgb=\"00FFCC00\"/><rgbColor rgb=\"00FF9900\"/><rgbColor rgb=\"00FF6600\"/><rgbColor rgb=\"00666699\"/><rgbColor rgb=\"00969696\"/><rgbColor rgb=\"00003366\"/><rgbColor rgb=\"00339966\"/><rgbColor rgb=\"00003300\"/><rgbColor rgb=\"00333300\"/><rgbColor rgb=\"00993300\"/><rgbColor rgb=\"00993366\"/><rgbColor rgb=\"00333399\"/><rgbColor rgb=\"00333333\"/></indexedColors></colors></styleSheet>","_rels/.rels":"<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\"><Relationship Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument\" Target=\"xl/workbook.xml\" Id=\"rId1\"/><Relationship Type=\"http://schemas.openxmlformats.org/package/2006/relationships/metadata/core-properties\" Target=\"docProps/core.xml\" Id=\"rId2\"/><Relationship Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/extended-properties\" Target=\"docProps/app.xml\" Id=\"rId3\"/></Relationships>","xl/workbook.xml":"<workbook xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"><workbookPr/><workbookProtection/><bookViews><workbookView visibility=\"visible\" minimized=\"0\" showHorizontalScroll=\"1\" showVerticalScroll=\"1\" showSheetTabs=\"1\" tabRatio=\"600\" firstSheet=\"0\" activeTab=\"0\" autoFilterDateGrouping=\"1\"/></bookViews><sheets><sheet xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\" name=\"QUOC NOI\" sheetId=\"1\" state=\"visible\" r:id=\"rId1\"/></sheets><definedNames/><calcPr calcId=\"124519\" fullCalcOnLoad=\"1\"/></workbook>","xl/_rels/workbook.xml.rels":"<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\"><Relationship Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet\" Target=\"/xl/worksheets/sheet1.xml\" Id=\"rId1\"/><Relationship Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles\" Target=\"styles.xml\" Id=\"rId2\"/></Relationships>","[Content_Types].xml":"<Types xmlns=\"http://schemas.openxmlformats.org/package/2006/content-types\"><Default Extension=\"rels\" ContentType=\"application/vnd.openxmlformats-package.relationships+xml\"/><Default Extension=\"xml\" ContentType=\"application/xml\"/><Override PartName=\"/xl/styles.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml\"/><Override PartName=\"/docProps/core.xml\" ContentType=\"application/vnd.openxmlformats-package.core-properties+xml\"/><Override PartName=\"/docProps/app.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.extended-properties+xml\"/><Override PartName=\"/xl/worksheets/sheet1.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml\"/><Override PartName=\"/xl/workbook.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml\"/></Types>"};
+ const key="xl/worksheets/sheet1.xml",xml=files[key],patterns=xml.match(/<row .*?<\/row>/g);
+ function row(i,n,values){
+ let j=0;
+ return patterns[i].replace(/r="([A-E]?)\d+"/g,(_,c)=>'r="'+c+n+'"').replace(/t="n"><v>\d+<\/v>/g,()=>{
+ const v=values[j++];
+ if(v==null)return 't="n">';
+ if(typeof v==="number")return 't="n"><v>'+v+'</v>';
+ return 't="inlineStr"><is><t xml:space="preserve">'+v.replace(/[\x00-\x08\x0b-\x1f]/g,"").replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;")+'</t></is>';
+ });
+ }
+ const end=data.length+9;
+ let body=row(0,2,[null,"DANH SÁCH TIỄN KHÁCH THÁNG "+m])+row(1,3,[null,"                TPHCM ngày "+new Date(y,m,0).getDate()+" tháng "+m+" năm "+y])+row(2,5,["STT","TÊN KHÁCH HÀNG","NGÀY BAY","CHUYẾN BAY","GHI CHÚ"]);
+ data.forEach((r,i)=>body+=row(3,i+6,[i+1,r.name,Date.parse(r.date)/86400000+25569,r.flight,r.note]));
+ body+=row(4,end-3,[null,"Tổng cộng",null,data.length])+row(5,end,[null,"KIỂM TRA",null,"NGƯỜI LẬP"]);
+ files[key]=xml.replace("A1:E6","A1:E"+end).replace(/<sheetData>.*<\/sheetData>/,()=>'<sheetData>'+body+'</sheetData><mergeCells count="3"><mergeCell ref="B2:D2"/><mergeCell ref="B3:D3"/><mergeCell ref="D'+end+':E'+end+'"/></mergeCells>');
+ const enc=new TextEncoder(),local=[],central=[];
+ let offset=0,size=0;
+ const word=x=>[x&255,x>>>8&255],long=x=>[...word(x),...word(x>>>16)];
+ for(const [path,value] of Object.entries(files)){
+ const b=enc.encode(value),name=enc.encode(path);
+ let crc=-1;
+ for(const x of b){crc^=x;for(let i=0;i<8;i++)crc=(crc>>>1)^((crc&1)?0xedb88320:0)}
+ const common=[20,0,0,0,0,0,0,0,33,0,...long(~crc),...long(b.length),...long(b.length),...word(name.length),0,0];
+ local.push(new Uint8Array([80,75,3,4,...common]),name,b);
+ central.push(new Uint8Array([80,75,1,2,20,0,...common,...Array(10).fill(0),...long(offset)]),name);
+ offset+=30+name.length+b.length;size+=46+name.length;
+ }
+ const count=word(central.length/2);
+ return new Blob([...local,...central,new Uint8Array([80,75,5,6,0,0,0,0,...count,...count,...long(size),...long(offset),0,0])],{type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"});
+}
+
+const $=id=>document.getElementById(id),month=$("qMonth"),filter=$("qFilter"),table=$("qTable");
+month.value=new Date(Date.now()+25200000).toISOString().slice(0,7);
+let list=[],alerts=[];
+const eligible=r=>r.on&&r.date&&month.value&&r.date.startsWith(month.value+"-")&&r.flight&&r.name;
+function summary(){
+ const count=list.filter(eligible).length;
+ $("qExport").disabled=!count;
+ $("qStatus").textContent=list.length+" khách · "+list.filter(r=>!r.date).length+" thiếu ngày · "+list.filter(r=>r.type==="Chỉ ghế").length+" chỉ ghế · "+count+" khách sẽ xuất"+(alerts.length?" · Kiểm tra thông tin: "+alerts.join(", "):"");
+}
+function render(){
+ table.replaceChildren();summary();
+ if(!list.length)return;
+ const h=table.insertRow();
+ for(const t of ["Xuất","Tên khách","Ngày bay","Chuyến","Ghi chú Excel","Loại","Giờ","Mã đặt chỗ","Yêu cầu gốc","Ga"])h.appendChild(document.createElement("th")).textContent=t;
+ for(const r of list){
+ const f=filter.value;
+ if(f&&!(f==="Được xuất"?eligible(r):f==="Thiếu ngày"?!r.date:f==="Xin quầy"?r.type.startsWith("Quầy"):r.type===f))continue;
+ const tr=table.insertRow();
+ if(!r.date||r.type==="Kiểm tra"||r.date.slice(0,7)!==month.value)tr.className="warn";
+ for(const [k,type] of [["on","checkbox"],["name","text"],["date","date"],["flight","text"],["note","text"]]){
+ const el=tr.insertCell().appendChild(document.createElement("input"));el.type=type;el.setAttribute("aria-label",k+" "+r.name);
+ if(type==="checkbox")el.checked=r.on;else el.value=r[k];
+ el.size=k==="flight"?7:22;
+ el.oninput=()=>{if(k==="date")r.autoYear=false;r[k]=type==="checkbox"?el.checked:el.value.trim();summary()};
+ el.onchange=()=>{if(type!=="text")render()};
+ }
+ for(const v of [r.type,r.time,r.code,r.original,r.ga])tr.insertCell().textContent=v;
+ }
+}
+$("qParse").onclick=()=>{
+ if(!month.value){$("qStatus").textContent="Chọn tháng báo cáo.";return}
+ const {rows,warnings}=parseCounter($("qText").value);
+ alerts=warnings;filter.value="";
+ const seen=new Set();
+ list=rows.map(([day,time,flight,raw,code,type,original,ng,ga])=>{
+ const [d,m,y]=day.split("/");
+ let date=m?(y||month.value.slice(0,4))+"-"+m+"-"+d:"";
+ if(date&&(!Number.isFinite(Date.parse(date))||new Date(date).toISOString().slice(0,10)!==date))date="";
+ const name=raw.normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[đĐ]/g,"d").toLowerCase().replace(/\b[a-z]/g,c=>c.toUpperCase());
+ const key=[date,flight,name,code].join("|");
+ if(seen.has(key)){type="Kiểm tra";original="Có thể trùng · "+original}
+ seen.add(key);
+ return {autoYear:!!m&&!y,date,time,flight,name,code,type,original:original+" "+ng,ga,on:type.startsWith("Quầy"),note:type==="Chỉ ghế"?"Xin chỗ":type==="Kiểm tra"?original:"Xin chỗ và hành lý"};
+ }).sort((a,b)=>(a.date||"z").localeCompare(b.date||"z")||a.time.localeCompare(b.time));
+ render();
+ if(!list.length)$("qStatus").textContent="Không tìm thấy khách. Kiểm tra dòng Tên khách hoặc Họ tên.";
+};
+filter.onchange=render;
+month.onchange=()=>{if(month.value)for(const r of list)if(r.autoYear&&r.date){const next=month.value.slice(0,4)+r.date.slice(4);r.date=Number.isFinite(Date.parse(next))&&new Date(next).toISOString().startsWith(next)?next:""}render()};
+$("qText").oninput=()=>{list=[];alerts=[];render()};
+$("qClear").onclick=()=>{$("qText").value="";$("qText").oninput();filter.value=""};
+$("qExport").onclick=()=>{
+ const [y,m]=month.value.split("-").map(Number),data=list.filter(eligible).sort((a,b)=>(a.date+a.time).localeCompare(b.date+b.time));
+ if(!data.length)return;
+ const a=document.createElement("a");a.href=URL.createObjectURL(excel69(data,y,m));a.download="QN T"+m+"-"+y+".xlsx";document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),30000);
+};
+})();
 document.getElementById("aiMain").addEventListener("keydown",e=>{
  if(e.target.tagName==="TEXTAREA"&&e.key==="Enter"&&(e.metaKey||e.ctrlKey)&&!e.isComposing&&!e.repeat){
-  e.preventDefault();document.getElementById("parseDomestic").click();
+  e.preventDefault();document.getElementById(e.target.id==="qText"?"qParse":"parseDomestic").click();
  }
 });
 </script></body></html>
