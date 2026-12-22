@@ -878,18 +878,26 @@ function parseBlocks(raw){
 function parseChunk(ls){
  const raw=ls.join("\n");
  const b={raw,order:"",flight:"",service:"",date:"",time:"",names:[],pax:0,staffAssign:"",status:"",agency:"",email:"",phone:"",country:"",tickets:[],notes:""};
- b.order=ls.find(isOrder)||"";
+ const domesticInput=/(quốc nội|domestic)/i.test(raw);
+ const pnrLine=/^(?:pnr|mã đặt chỗ|reservation code|booking reference|số vé|số hiệu chuyến bay)\s*:?$/i;
+ b.order=domesticInput?(raw.match(/(?:^|\n)Mã order[ \t]*:[ \t]*([A-Z0-9]{6})\b/i)?.[1]||ls.find((x,i)=>isOrder(x)&&/^Mã order\s*:?$/i.test(ls[i-1]||""))||ls.find((x,i)=>isOrder(x)&&!pnrLine.test(ls[i-1]||"")&&!/^(?:VN|VJ|QH|BL)\d{4}$/i.test(x))||""):(ls.find(isOrder)||"");
  // Lấy dữ liệu theo nhãn thay vì giả định thứ tự trường trong trang booking.
  b.flight=getValueAfter(ls,"Số hiệu chuyến bay");
  // Fallback: một số bản booking đặt mã chuyến bay ở dòng độc lập hoặc cách nhãn bằng khoảng trắng.
  if(!b.flight){
-   const fm=raw.match(/(?:^|\n)\s*([A-Z]{2,3})\s?(\d{2,4})\s*(?=\n|$)/i)
-     || raw.match(/\b([A-Z]{2,3})\s?(\d{2,4})\b/i);
+   const flightText=domesticInput?ls.filter((x,i)=>x!==b.order&&!pnrLine.test(ls[i-1]||"")&&!/(pnr|mã đặt chỗ|reservation code|booking reference|số vé|mã order)/i.test(x)).join("\n"):raw;
+   const fm=flightText.match(/(?:^|\n)\s*([A-Z]{2,3})\s?(\d{2,4})\s*(?=\n|$)/i)
+     || flightText.match(/\b([A-Z]{2,3})\s?(\d{2,4})\b/i);
    if(fm)b.flight=(fm[1]+fm[2]).toUpperCase();
  } else {
    b.flight=b.flight.replace(/\s+/g,"").toUpperCase();
  }
  b.service=getValueAfter(ls,"Dịch vụ chính")||ls.find(x=>/(đón khách|tiễn khách|arrival|departure)/i.test(x)&&/(quốc tế|quốc nội|international|domestic)/i.test(x))||"";
+ if(!b.service||!/(đón|tiễn|arrival|departure)/i.test(b.service)){
+  const serviceLine=ls.find(x=>/(đón|tiễn|arrival|departure)/i.test(x)&&/(quốc nội|domestic)/i.test(x));
+  if(serviceLine)b.service=serviceLine;
+ }
+ if(domesticInput&&!/^[A-Z0-9]{2,3}\d{1,4}$/i.test(b.flight))b.flight="";
  const dm=ls.map(dateMatch).find(Boolean);
  if(dm){b.date=`${String(dm[1]).padStart(2,"0")}/${String(dm[2]).padStart(2,"0")}/${dm[3]}`;b.time=`${String(dm[4]).padStart(2,"0")}:${dm[5]}`;}
  // Ưu tiên trường "NV Nhận việc". Nếu trường này trống, nhận diện nhân viên
@@ -912,6 +920,7 @@ function parseChunk(ls){
      if(!x)continue;
      if(/^(Ảnh thực hiện|Cần ít nhất|Tài liệu đính kèm|Chi phí phát sinh|Số tiền|Ngày tạo|No rows|Ghi chú nhân viên)$/i.test(x))break;
      if(/^(Không|Có|Yes|No|blank|n\/a|null|-)$/i.test(x))continue;
+     if(/^(?:PNR|Mã đặt chỗ|Booking reference|ETA|Giờ đến sân bay|Giờ dự kiến đến sân bay|Số vé)(?:\s*[:：]|$)/i.test(x)||/^\d{3}[- ]?\d{10}$/.test(x))continue;
      if(/^(Country|Reservation code|Seat type|Access\s+Code)\s*:/i.test(x))continue;
      if(/^[A-Z0-9-]{6,}$/i.test(x))continue;
      if(/^(\d{1,2})$/.test(x))continue;
@@ -923,12 +932,18 @@ function parseChunk(ls){
    }
  } else {
    const di=ls.findIndex(x=>dateMatch(x));
-   if(di>=0 && ls[di+1] && !/^SĐT|^Email/i.test(ls[di+1])) b.names=splitGuestNames(ls[di+1]);
+   if(di>=0 && ls[di+1] && !/^(?:PNR|Mã đặt chỗ|Số vé|ETA|Giờ đến sân bay|Trạng thái|Đã xác nhận|SĐT|Email)/i.test(ls[di+1])) b.names=splitGuestNames(ls[di+1]);
  }
  b.email=b.email.includes("@")?b.email:extractEmail(raw);
  b.phone=(b.phone&&/\d{7}/.test(b.phone))?b.phone:extractPhone(raw);
  b.country=countryFrom(raw);
+ if(domesticInput){
+  b.names=b.names.filter(n=>!/^(?:PNR|Mã đặt chỗ|Booking reference|Reservation code|Số vé|ETA|Giờ đến sân bay|Giờ dự kiến đến sân bay|Ghi chú|Trạng thái|Đã xác nhận|Agency|Email|SĐT|NV nhận việc|Mã order)(?:\s*[:：]|$)/i.test(n)&&!/^\d{1,2}[:h]\d\d$/.test(n));
+  if(!b.date){const d=raw.match(/(?:ngày bay|ngày phục vụ|ngày giờ bay)\s*:?\s*(\d{1,2})[/-](\d{1,2})[/-](\d{4})/i);if(d)b.date=d[1].padStart(2,"0")+"/"+d[2].padStart(2,"0")+"/"+d[3]}
+  if(!b.time)b.time=domesticClock(raw.match(/(?:giờ bay|giờ khởi hành)\s*:?\s*(\d{1,2}[:h]\d\d)/i)?.[1]);
+ }
  const paxLine=ls.find(x=>/^\d{1,2}$/.test(x));
+ if(domesticInput)b.unknownPax=!paxLine&&!b.names.length;
  b.pax=paxLine?Number(paxLine):(b.names.length||1);
  b.pax=Math.max(b.pax,b.names.length);
  const ti=ls.findIndex(x=>/^Số vé$/i.test(x));
@@ -965,14 +980,15 @@ function parseInlineSingle(raw){
  return b;
 }
 function parseSingle(raw){
- const parsed=parseChunk(raw.split("\\n").map(x=>x.trim()));
+ const parsed=parseChunk(raw.split(/\r?\n/).map(x=>x.trim()));
+ if(isDomestic(parsed))return parsed;
  if(!parsed.flight||!parsed.names.length||!parsed.date||!parsed.time) {
   const inline=parseInlineSingle(raw);
   return {...parsed,...Object.fromEntries(Object.entries(inline).filter(([k,v])=>k!=="staffAssign"&&v!==""&&v!==null&&(!Array.isArray(v)||v.length))),staffAssign:parsed.staffAssign||inline.staffAssign||""};
  }
  return parsed;
 }
-function direction(b){return /đón khách|arrival/i.test(b.service)?"ARRIVAL":/tiễn khách|departure/i.test(b.service)?"DEPARTURE":""}
+function direction(b){return /đón|arrival|^don\b/i.test(b.service)?"ARRIVAL":/tiễn|departure|^tien\b/i.test(b.service)?"DEPARTURE":""}
 function isDomestic(b){return /quốc nội|domestic/i.test(b.service)}
 function isPartner(b){return ["LINKCARE","VIETTEL","URBOX"].includes(normalizeAgency(b.agency))}
 function isFull(b){return /\b(full|vip|business class|thương gia)\b/i.test(b.service)}
@@ -1083,7 +1099,15 @@ function calendarLink(b){
  u.searchParams.set("action","TEMPLATE");u.searchParams.set("text",title);u.searchParams.set("dates",stamp(start)+"/"+stamp(end));u.searchParams.set("details",details);u.searchParams.set("location","Tan Son Nhat International Airport");u.searchParams.set("ctz","Asia/Ho_Chi_Minh");u.searchParams.set("rem","180");
  return u.toString();
 }
+function skipDomesticArrival(b){
+ const service=String(b.service||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[đĐ]/g,"d");
+ return /quoc\s+noi|domestic/i.test(service)&&(/\b(?:don|arrival)\b/i.test(service)||b.dir==="ARRIVAL");
+}
 function buildOne(b,staff,phone,hotline,staffVN){
+ if(skipDomesticArrival(b)){
+  const assigned=clean(b.staffAssign);
+  return {...b,dir:"ARRIVAL",agency:normalizeAgency(b.agency),sub:"",reviewSubject:"",en:"",vi:"",wa:"",gm:"",zalo:"",calendar:"",refundMessage:"",warnings:[],confirmed:/đã xác nhận/i.test(b.status),unassigned:!assigned||/^[-_]+$/.test(assigned)||/chưa phân công/i.test(assigned)};
+ }
  const dir=direction(b),agency=normalizeAgency(b.agency);
  const sub=subject(b),en=bodyEnglish({...b,flight:b.flight||"[FLIGHT NUMBER]",date:b.date||"[FLIGHT DATE]"},staff,phone,hotline),vi=(dir&&isPartner(b)&&b.flight&&b.date&&b.time)?bodyVietnamese(b,staffVN):"";
  const intl=internationalPhone(b.phone,b.country),vn=localVNPhone(b.phone);
@@ -1114,9 +1138,9 @@ function buildOne(b,staff,phone,hotline,staffVN){
 function linkHtml(url,label){return url?`<a class="linkbtn" href="${esc(url)}" target="_blank" rel="noopener">${label}</a>`:""}
 function block(title,content){return `<h3>${title}</h3><pre class="body-content"${title==="BODY TIẾNG ANH"?' data-body-lang="en"':""}>${esc(content)}</pre>`}
 function cardHtml(b,i,cacheIndex){
+ if(skipDomesticArrival(b))return '<article class="booking"><h2>'+esc([b.order,b.agency,b.flight,b.date,b.time].filter(Boolean).join(" · "))+'</h2><p>'+esc((b.names||[]).join(", "))+'</p><strong>Đón quốc nội · Không soạn</strong></article>';
  const links=`<div class="actions">${linkHtml(b.wa,"WhatsApp")}${linkHtml(b.gm,"Gmail")}${linkHtml(b.zalo,"Zalo")}${b.calendar?linkHtml(b.calendar,"Google Calendar"):""}</div>`;
- const enoughInternalData=!!(b.order&&b.flight&&b.date&&b.time&&b.names.length);
- const internal=isDomestic(b)&&enoughInternalData?internalHtml(b):"";
+ const internal=internalHtml(b);
  const noteLines=[...(b.warnings||[])];
  if(b.skipReason)noteLines.push("Lý do ban đầu bị bỏ qua: "+b.skipReason);
  const notes=noteLines.length?`<div class="status warn"><b>Ghi chú:</b><br>${noteLines.map(esc).join("<br>")}</div>`:"";
@@ -1161,30 +1185,57 @@ function domesticPNR(b){
  const codes=new Set();
  function add(value){
   const code=String(value||"").trim().toUpperCase();
-  if(/^[A-Z0-9]{6}$/.test(code)&&/[A-Z]/.test(code)&&code!==String(b.order||"").trim().toUpperCase())codes.add(code);
+  if(/^[A-Z0-9]{6}$/.test(code)&&/[A-Z]/.test(code)&&!["NUMBER","TICKET","FLIGHT","KHONG","KHÁCH"].includes(code)&&code!==String(b.order||"").trim().toUpperCase())codes.add(code);
  }
- add(b.pnr);
- for(const field of [b.raw,b.notes,b.note,b.remarks,b.special_requirements]){
+ add(b.pnr);add(b.reservation_code);add(b.booking_reference);
+ for(const field of [b.raw,b.notes,b.note,b.remarks,b.special_requirements,b.savedRaw]){
   const text=String(field||"").normalize("NFC");
-  const label=/(?:^|[^\p{L}\p{N}])(?:PNR|mã[ \t]+đặt[ \t]+chỗ|ma[ \t]+dat[ \t]+cho|booking[ \t]+(?:reference|ref|locator)|record[ \t]+locator)(?![\p{L}\p{N}])[ \t]*(?:[:=#-][ \t]*)?(?:\r?\n[ \t]*)?([A-Z0-9]{6})(?![\p{L}\p{N}_-])/giu;
+  const label=/(?:^|[^\p{L}\p{N}])(?:PNR|mã[ \t]+đặt[ \t]+chỗ|ma[ \t]+dat[ \t]+cho|booking[ \t]+(?:reference|ref|locator)|reservation[ \t]+code|record[ \t]+locator)(?![\p{L}\p{N}])[ \t]*(?:[:=#-][ \t]*)?(?:\r?\n[ \t]*)?([A-Z0-9]{6})(?![\p{L}\p{N}_-])/giu;
   for(const match of text.matchAll(label))add(match[1]);
  }
  return [...codes].join(", ");
 }
-function internalHtml(b){
- const dt=parseDateTime(b.date,b.time);
- let eta="(thiếu ngày/giờ)";
- if(dt){dt.setMinutes(dt.getMinutes()-90);eta=fmtDateTime(dt).slice(-5)}
- let terminal="";
- const f=b.flight.toUpperCase();
- if(/^VJ/.test(f))terminal="T1";else if(f)terminal="T3";
- const f1=`Tên khách:\n${b.names.map((n,i)=>`${i+1}. ${n}`).join("\n")}\nChuyến bay: ${b.flight}\nGiờ bay: ${b.time}\nGiờ đến sân bay: ${eta}\nGa: ${terminal||"(chưa xác định)"}\nGhi chú: Em xin hỗ trợ ${b.pax} khách ngày mai ${b.date} ạ`;
- let f2="";
- if(/^VN/i.test(b.flight)){
-   const pnr=domesticPNR(b);
-   f2=`Tên Khách:\n${b.names.map((n,i)=>`${i+1}. ${n}`).join("\n")}\nChuyến bay: ${b.flight}\nGiờ bay: ${b.time}\nmã đặt chỗ:${pnr?" "+pnr:""}\nYêu cầu: xin ghế cao và quầy ưu tiên\nEm xin hỗ trợ ${b.pax} khách ngày mai ${b.date} ạ`;
+function domesticClock(v){
+ const m=String(v??"").trim().match(/^([01]?\d|2[0-3])[:hH]([0-5]\d)(?::\d\d)?$/);
+ return m?m[1].padStart(2,"0")+":"+m[2]:"";
+}
+function domesticDay(date,now=new Date()){
+ const m=String(date||"").match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
+ if(!m)return "";
+ const day=Date.UTC(+m[3],+m[2]-1,+m[1]),d=new Date(day);
+ if(d.getUTCDate()!==+m[1]||d.getUTCMonth()!==+m[2]-1)return "";
+ const offset=day/86400000-Math.floor((now.getTime()+7*3600000)/86400000);
+ return (offset===0?"hôm nay ":offset===1?"ngày mai ":"ngày ")+m[1].padStart(2,"0")+"/"+m[2].padStart(2,"0")+"/"+m[3];
+}
+function domesticForms(b,now){
+ const service=String(b.service||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/đ/gi,"d").toLowerCase();
+ if(!/quoc\s+noi|domestic/.test(service)||/\b(?:don|arrival)\b/.test(service)||b.dir==="ARRIVAL"||!(b.dir==="DEPARTURE"||/\b(?:tien|departure)\b/.test(service)))return {};
+ const flight=String(b.flight||"").trim().toUpperCase().replace(/\s+/g,"");
+ const vn=/^VN(?:\d|$)/.test(flight)||(!flight&&/vietnam airlines/i.test([b.airline,b.service,b.raw].join(" ")));
+ const terminal=flight?(/^VJ/.test(flight)?"T1":"T3"):vn?"T3":"";
+ const time=domesticClock(b.time),day=domesticDay(b.date,now);
+ const names=(b.names||[]).map(x=>String(x||"").trim()).filter(Boolean);
+ const pax=Math.max(b.unknownPax?0:Number(b.pax)||0,names.length);
+ const people=Array.from({length:Math.max(1,Math.min(pax,100))},(_,i)=>(i+1)+". "+(names[i]||"")).join("\n");
+ const notes=[b.notes,b.note,b.remarks,b.special_requirements,b.raw,b.savedRaw].filter(Boolean).join("\n");
+ const match=notes.match(/(?:giờ\s+(?:dự kiến\s+)?đến\s+(?:sân bay|sb)|(?:khách\s+)?(?:đến|tới|có mặt tại)\s+(?:sân bay|sb)|airport arrival(?: time)?|\bETA\b)\s*(?:lúc\s*)?[:=-]?\s*(?:\d{1,2}\/\d{1,2}\/\d{4}\s+)?(\d{1,2}[:hH]\d{2})(?!\d)/i);
+ let eta=domesticClock(b.estimatedArrival)||domesticClock(b.estimated_arrival_time)||domesticClock(match?.[1]);
+ if(!eta&&time){
+  const minutes=(Number(time.slice(0,2))*60+Number(time.slice(3))+1350)%1440;
+  eta=String(Math.floor(minutes/60)).padStart(2,"0")+":"+String(minutes%60).padStart(2,"0");
  }
- return `<h3>COPY NỘI BỘ – FORM 1</h3><pre>${esc(f1)}</pre>${copyButton(f1,"Copy Form 1")}${f2?`<h3>FORM 2 – VIETNAM AIRLINES</h3><pre>${esc(f2)}</pre>${copyButton(f2,"Copy Form 2")}`:""}`;
+ const pnr=vn?domesticPNR(b):"";
+ const missing=[!pax&&"số khách",!b.order&&"mã đơn",(!names.length||names.length<pax)&&"tên khách",!flight&&"chuyến bay",!day&&"ngày bay",!time&&"giờ bay",!eta&&"giờ đến sân bay",!terminal&&"ga",vn&&!pnr&&"PNR"].filter(Boolean);
+ const common=people+"\nChuyến bay: "+flight+"\nGiờ bay: "+time;
+ const end="Em xin hỗ trợ "+(pax||"")+" khách"+(day?" "+day:"")+" ạ";
+ return {f1:"Tên khách:\n"+common+"\nGiờ đến sân bay: "+eta+"\nGa: "+terminal+"\nGhi chú: "+end,
+ f2:vn?"Tên Khách:\n"+common+"\nmã đặt chỗ:"+(pnr?" "+pnr:"")+"\nYêu cầu: xin ghế cao và quầy ưu tiên\n"+end:"",
+ warning:missing.length?"Thiếu "+missing.join(", "):""};
+}
+function internalHtml(b){
+ const {f1,f2,warning}=domesticForms(b);
+ if(!f1)return "";
+ return (warning?'<p class="status warn">'+esc(warning)+'</p>':"")+'<h3>COPY NỘI BỘ – FORM 1</h3><pre>'+esc(f1)+'</pre>'+copyButton(f1,"Copy Form 1")+(f2?'<h3>FORM 2 – VIETNAM AIRLINES</h3><pre>'+esc(f2)+'</pre>'+copyButton(f2,"Copy Form 2"):"");
 }
 function parseDateTime(d,t){const m=d.match(/^(\d{2})\/(\d{2})\/(\d{4})$/),n=t.match(/^(\d{2}):(\d{2})$/);if(!m||!n)return null;return new Date(+m[3],+m[2]-1,+m[1],+n[1],+n[2])}
 function fmtDateTime(d){return `${String(d.getDate()).padStart(2,"0")}/${String(d.getMonth()+1).padStart(2,"0")}/${d.getFullYear()} ${String(d.getHours()).padStart(2,"0")}:${String(d.getMinutes()).padStart(2,"0")}`}
@@ -1199,7 +1250,7 @@ function reviewOrderCell(booking){
     : order;
 }
 function renderReview(items,dir,title){
-  const list=items.filter(x=>x.dir===dir&&x.sub);
+  const list=items.filter(x=>x.dir===dir&&x.sub&&!skipDomesticArrival(x));
   const lineFor=(x,i)=>[i+1,showDragonPassReviewBadge(x)?x.order+" 🐉":x.order,x.reviewPhone,x.reviewSubject].join(" | ");
   const rows=list.map((x,i)=>{const line=lineFor(x,i);return `<tr><td>${i+1}</td><td>${reviewOrderCell(x)}</td><td>${esc(x.reviewPhone)}</td><td>${esc(x.reviewSubject)}</td><td>${copyButton(line,"Copy dòng")}</td></tr>`;});
   const all=list.map(lineFor).join("\n");
@@ -1207,19 +1258,20 @@ function renderReview(items,dir,title){
   return `<section class="review"><div class="topline"><h2>${title}</h2>${copyAll}</div><div class="tablewrap"><table><thead><tr><th>STT</th><th>Mã order</th><th>Số điện thoại</th><th>Subject (không lặp mã order)</th><th>Copy</th></tr></thead><tbody>${rows.join("")||`<tr><td colspan="5" class="muted">Không có booking.</td></tr>`}</tbody></table></div></section>`;
 }
 function renderReviewTables(){
-  const items=processedBookings.filter(x=>x.sub);
+  const items=processedBookings.filter(x=>x.sub&&!skipDomesticArrival(x));
   $("reviews").innerHTML='<section class="panel"><h2>PHẦN RÀ SOÁT BOOKING</h2></section>'+renderReview(items,"ARRIVAL","BẢNG COPY SUBJECT – ĐÓN")+renderReview(items,"DEPARTURE","BẢNG COPY SUBJECT – TIỄN");
 }
 
 const SAVED_REVIEW_KEY="fasttrack_sgn_saved_review_history_v1";
 let savedReviewItems=[];
 function savedReviewKey(x){if(x.order)return "order|"+x.order;const names=Array.isArray(x.names)?x.names.join(","):(x.names||"");return [x.dir||"",x.date||"",x.order||"",x.flight||"",x.order?"":names].join("|");}
-function dedupeSavedReviews(items){const map=new Map();(Array.isArray(items)?items:[]).forEach(x=>{if(!x||!x.sub)return;const key=savedReviewKey(x);map.set(key,{...x,key});});return [...map.values()].sort((a,b)=>dateToIso(b.date).localeCompare(dateToIso(a.date)));}
+function dedupeSavedReviews(items){const map=new Map();(Array.isArray(items)?items:[]).forEach(x=>{if(!x||(!x.sub&&!skipDomesticArrival(x)))return;const key=savedReviewKey(x);map.set(key,{...x,key});});return [...map.values()].sort((a,b)=>dateToIso(b.date).localeCompare(dateToIso(a.date)));}
 function loadSavedReview(){try{const v=JSON.parse(localStorage.getItem(SAVED_REVIEW_KEY)||"[]");const source=Array.isArray(v)?v:[];savedReviewItems=dedupeSavedReviews(source);if(savedReviewItems.length!==source.length)persistSavedReview();}catch(e){savedReviewItems=[];}}
 function persistSavedReview(){try{localStorage.setItem(SAVED_REVIEW_KEY,JSON.stringify(savedReviewItems));if(typeof window.scheduleCloudSync==="function")window.scheduleCloudSync();}catch(e){toast("Không thể lưu lịch sử: bộ nhớ trình duyệt có thể đã đầy hoặc bị chặn.",false);}}
 function dateToIso(v){const m=String(v||"").match(/^(\d{2})\/(\d{2})\/(\d{4})$/);return m?m[3]+"-"+m[2]+"-"+m[1]:"";}
-function saveReviewItems(items){loadSavedReview();const map=new Map(savedReviewItems.map(x=>[savedReviewKey(x),{...x,key:savedReviewKey(x)}]));items.filter(x=>x.sub).forEach(x=>{const key=savedReviewKey(x);map.set(key,{...x,key,reviewCompleted:map.get(key)?.reviewCompleted===true,savedAt:new Date().toISOString()});});savedReviewItems=dedupeSavedReviews([...map.values()]);persistSavedReview();renderSavedReviewArchive();}
+function saveReviewItems(items){loadSavedReview();const map=new Map(savedReviewItems.map(x=>[savedReviewKey(x),{...x,key:savedReviewKey(x)}]));items.filter(x=>x.sub||skipDomesticArrival(x)).forEach(x=>{const key=savedReviewKey(x);map.set(key,{...x,key,reviewCompleted:map.get(key)?.reviewCompleted===true,savedAt:new Date().toISOString()});});savedReviewItems=dedupeSavedReviews([...map.values()]);persistSavedReview();renderSavedReviewArchive();}
 function savedContactCell(x){
+ if(skipDomesticArrival(x))return "Đón quốc nội · Không soạn";
  const raw=String(x.reviewPhone||x.phone||"").trim();
  let intl=String(x.intl||internationalPhone(raw,x.country)||"").replace(/\D/g,"");
  if(intl.startsWith("840"))intl="84"+intl.slice(3);
@@ -1410,7 +1462,12 @@ function run(){
  const selected=$("staffProfile").value.trim(),profiles=allStaffProfiles();
  const profileKey=Object.keys(profiles).find(k=>k.toLocaleLowerCase("vi").normalize("NFC")===selected.toLocaleLowerCase("vi").normalize("NFC"));
  const staffVN=profileKey?(profiles[profileKey].vnName||profileKey):selected;
- const made=parsed.map(b=>buildOne(b,staff,phone,hotline,staffVN));
+ loadSavedReview();
+ const made=parsed.map(b=>{
+  const prior=b.order&&savedReviewItems.find(x=>x.order===b.order&&x.date===b.date&&x.flight===b.flight);
+  if(prior?.estimatedArrival)b.estimatedArrival=prior.estimatedArrival;
+  return buildOne(b,staff,phone,hotline,staffVN);
+ });
  const kept=made.filter(b=>includeAssigned||b.unassigned);
  const skipped=made.filter(b=>!kept.includes(b));
  $("summary").classList.remove("hidden");
@@ -1432,7 +1489,9 @@ function run(){
 $("run").addEventListener("click",run);
 $("includeAssigned").addEventListener("change",saveBookingSession);
 $("savedDateFilter").addEventListener("change",()=>{renderSavedReviewArchive();window.FTActivity?.record("doi_soat",{kind:"tra_cuu",minIntervalMs:30000});});$("savedReviewTables").addEventListener("click",e=>{const btn=e.target.closest(".saved-review-toggle");if(!btn)return;const item=savedReviewItems.find(x=>(x.key||savedReviewKey(x))===btn.dataset.savedKey);if(!item)return;item.reviewCompleted=!item.reviewCompleted;persistSavedReview();const row=btn.closest("tr");row.classList.toggle("saved-review-completed",item.reviewCompleted);btn.textContent=item.reviewCompleted?"Hoàn tác":"Hoàn thành";btn.setAttribute("aria-pressed",String(item.reviewCompleted));});
-$("savedReviewTables").addEventListener("change",e=>{const input=e.target.closest(".saved-estimated-arrival");if(!input)return;const item=savedReviewItems.find(x=>(x.key||savedReviewKey(x))===input.dataset.savedKey);if(!item)return;item.estimatedArrival=input.value;persistSavedReview();window.FTActivity?.record("doi_soat",{kind:"gio_du_kien"});toast("Đã lưu giờ dự kiến đến sân bay.");});
+$("savedReviewTables").addEventListener("change",e=>{const input=e.target.closest(".saved-estimated-arrival");if(!input)return;const item=savedReviewItems.find(x=>(x.key||savedReviewKey(x))===input.dataset.savedKey);if(!item)return;item.estimatedArrival=input.value;
+ for(const b of allBookingsCache)if(savedReviewKey(b)===input.dataset.savedKey)b.estimatedArrival=input.value;
+ persistSavedReview();if(!historyView&&processedBookings.length)renderFilteredBookings();window.FTActivity?.record("doi_soat",{kind:"gio_du_kien"});toast("Đã lưu giờ dự kiến đến sân bay.");});
 $("savedPartnerFilter").addEventListener("change",()=>{renderSavedReviewArchive();window.FTActivity?.record("doi_soat",{kind:"tra_cuu",minIntervalMs:30000});});$("savedDirectionFilter").addEventListener("change",()=>{renderSavedReviewArchive();window.FTActivity?.record("doi_soat",{kind:"tra_cuu",minIntervalMs:30000});});
 $("clearSavedDate").addEventListener("click",()=>{$("savedDateFilter").value="";renderSavedReviewArchive();});
 $("clearSavedArchive").addEventListener("click",()=>{if(!confirm("Xóa toàn bộ lịch sử đã lưu trên thiết bị này?"))return;if(prompt("Nhập XÓA để xác nhận thao tác.")!=="XÓA")return;savedReviewItems=[];persistSavedReview();renderSavedReviewArchive();window.FTActivity?.record("doi_soat",{kind:"xoa_tat_ca"});toast("Đã xóa toàn bộ lịch sử.");});
@@ -1513,7 +1572,7 @@ function localSnapshot(){
 function mergeReviews(remote,local){
  const map=new Map();
  [...(Array.isArray(remote)?remote:[]),...(Array.isArray(local)?local:[])].forEach(item=>{
-  if(!item||!item.sub)return;
+  if(!item||(!item.sub&&!skipDomesticArrival(item)))return;
   const key=savedReviewKey(item),old=map.get(key);
   if(!old||String(item.savedAt||"")>=String(old.savedAt||""))map.set(key,{...item,key});
  });
