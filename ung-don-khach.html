@@ -564,12 +564,18 @@ function assignedKey(b){
  return staffKey(b.responsible_staff);
 }
 function acceptedMatch(b){
+ if(shiftView)return mineJob(b);
  const key=assignedKey(b);
  return !!key&&(assignedFilter==="*"||key===assignedFilter);
 }
 function assignedPicker(note,count){
  const field=document.createElement("label"),select=document.createElement("select");
  field.id="assignedField";select.id="assignedStaff";
+ if(shiftView){
+  field.textContent=currentOwnerKey()?"NV nhận việc · "+(profile.full_name||profile.username)+" · "+count+" đơn":"Tài khoản chưa liên kết nhân viên SGN";
+  const line=document.createElement("div");line.id="assignedLine";line.append(field,note);$("cards").prepend(line);
+  return;
+ }
  field.append("NV nhận việc",select);
  const choices=new Map();
  for(const b of bookings.filter(isListBooking)){
@@ -937,7 +943,7 @@ function deskSetup(){
   }
   focusJobs=false;unassignedOnly=k==="free";if(unassignedOnly||k==="all"){jobScope="";selectedFilters.staff.clear();updateFilterButtons()}
 
-  const accepted=k==="assigned";if(accepted){if(!acceptedOnly)assignedFilter="*";jobScope=""}
+  const accepted=k==="assigned"||(acceptedOnly&&["arrival","departure"].includes(k));if(accepted){if(!acceptedOnly)assignedFilter="*";jobScope=""}
   pickupMainTab(true,accepted);
   pickupDirection=["arrival","departure"].includes(k)?k:"all";
   render();
@@ -954,7 +960,7 @@ function deskMetrics(list){
  $("byPartner").textContent="Đối tác "+(selectedFilters.agency.size||"▾");
  $("byType").textContent="Dịch vụ "+(selectedFilters.service.size||"▾");
  const rows=filtered(true),arr=rows.filter(isArrivalBooking).length;
- const metrics=[["all","Tổng đơn",rows.length],["pax","Khách",rows.reduce((n,b)=>n+pickupGuestCount(b),0)],["arrival","Đón",arr],["departure","Tiễn",rows.length-arr],["free","Chưa có NV",rows.filter(pendingAssignment).length],["assigned","Đã nhận",list.filter(b=>!!assignedKey(b)).length]];
+ const metrics=[["all","Tổng đơn",rows.length],["pax","Khách",rows.reduce((n,b)=>n+pickupGuestCount(b),0)],["arrival","Đón",arr],["departure","Tiễn",rows.length-arr],["free","Chưa có NV",rows.filter(pendingAssignment).length],["assigned","Đã nhận",(acceptedOnly?list:rows).filter(acceptedMatch).length]];
  $("metrics").innerHTML=metrics.map(([key,label,n])=>'<button data-metric="'+key+'" aria-pressed="'+(!focusJobs&&key===(acceptedOnly?"assigned":unassignedOnly?"free":pickupDirection))+'">'+label+' <b>'+n+'</b></button>').join("");
 }
 function deskSync(rows){
@@ -1123,16 +1129,27 @@ updateFilterButtons();
 let unassignedOnly=false,jobScope="",scopeMinute=-1;
 function staffKey(value){
  const name=serviceKey(value).replace(/đ/g,"d").replace(/\d{8,}/g,"").replace(/[^a-z0-9]/g,"").replace(/^sgn|sgn$/g,"");
- const aliases={nguyenngocnhan:"nhan",ngocnhan:"nhan",tuankhanh:"khanh",minhkhoa:"khoa",vandiep:"diep",david:"diep",vietquang:"quang",donghung:"donghung",lengocduong:"duong",ngocduong:"duong",thanhhung:"thanhhung",vuvanbinh:"binh",trungan:"an"};
- // Keep Hưng and Hùng distinct even when the source includes a station prefix.
- if(/hưng/i.test(String(value).normalize("NFC")))return "donghung";
- if(/hùng/i.test(String(value).normalize("NFC")))return "thanhhung";
+ const aliases={mrkhanh:"khanh",nguyenngocnhan:"nhan",ngocnhan:"nhan",tuankhanh:"khanh",minhkhoa:"khoa",vandiep:"diep",david:"diep",vietquang:"quang",donghung:"donghung",lengocduong:"duong",ngocduong:"duong",thanhhung:"thanhhung",vuvanbinh:"binh",trungan:"an"};
+ if(name==="hung"){
+  const raw=String(value).normalize("NFC");
+  if(/hưng/i.test(raw))return "donghung";
+  if(/hùng/i.test(raw))return "thanhhung";
+  return "";
+ }
  return aliases[name]||name;
 }
+const sgnOwnerKeys=new Map(Object.entries({
+ ngocnhan:"nhan","tuan.khanh":"khanh","minh.khoa":"khoa",david:"diep",
+ "viet.quang":"quang","nhat.quang":"nhatquang","dong.hung":"donghung",
+ "thanh.hung":"thanhhung",duong:"duong",binh:"binh","trung.an":"an"
+}));
+function currentOwnerKey(){
+ const key=sgnOwnerKeys.get(String(profile?.username||"").trim().toLowerCase());
+ return key&&(!profile.full_name||staffKey(profile.full_name)===key)?key:"";
+}
 function mineJob(b){
- if(!profile||noAssignedStaff(b))return false;
- const key=staffKey(b.responsible_staff);
- return !!key&&[profile.full_name,profile.username].some(v=>v&&staffKey(v)===key);
+ const key=currentOwnerKey();
+ return !!key&&assignedKey(b)===key;
 }
 function pastFlight(b,minute=Math.floor(Date.now()/60000)){
  const time=timeText(b.service_time);
@@ -1179,7 +1196,7 @@ function filtered(base=false){
  return bookings.filter(b=>isListBooking(b)&&(!shiftView||scopeMatch(b,minute))&&(base||matchesDirection(b))
   &&(!agency.size||agency.has(pickupMatchKey(b,"agency")))
   &&(!service.size||service.has(pickupMatchKey(b,"service")))
-  &&inPickupShift(b,date)&&(base||!acceptedOnly||acceptedMatch(b))
+  &&inPickupShift(b,date)&&(!acceptedOnly||(base&&!shiftView)||acceptedMatch(b))
   &&(!status.size||status.has(b.status))
   &&(shiftView&&!base&&unassignedOnly&&!acceptedOnly?pendingAssignment(b):(acceptedOnly||!staff.size||staff.has(b.responsible_staff)))
   &&(!q||[b.guest_name,b.flight,b.order_id,b.agency,b.responsible_staff,b.pickup_staff].some(v=>String(v||"").toLowerCase().includes(q))));
