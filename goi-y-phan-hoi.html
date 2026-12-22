@@ -42,7 +42,7 @@ html body .sgn-guide>p{margin:4px 0;line-height:1.5}
  html body #aiMain .ai-header p{margin:0;font-size:13px}
 }
 </style><link rel="stylesheet" href="assets/css/sgn-menu-v2.css"><style id="menu-default-closed">html body #ftApp:not(.ft-mobile-open) #ftSidebar{display:none!important}
-html body #ftApp:not(.ft-mobile-open) .ft-main{margin-left:0!important;width:100%!important;max-width:100%!important}</style></head>
+html body #ftApp:not(.ft-mobile-open) .ft-main{margin-left:0!important;width:100%!important;max-width:100%!important}</style><script defer src="sgn-mobile.js?v=20261222a"></script></head>
 <body>
 <div id="ftApp" class="ft-app">
 <aside class="ft-sidebar sgn-menu" id="ftSidebar" aria-label="Điều hướng chính">
@@ -112,7 +112,7 @@ async function request(name,body,signal){
 const setStatus=(text,error)=>{$("status").textContent=text;$("status").classList.toggle("error",Boolean(error));};
 async function init(){
  const st=readSession();
- if(!st){location.replace("index.html");return;}
+ if(!st){location.replace("index.html?next=goi-y-phan-hoi.html");return;}
  try{
   const r=await request("staff-bookings",{action:"me"});
   $("staffName").textContent=r.profile.full_name||st.username||"FAST TRACK SGN";

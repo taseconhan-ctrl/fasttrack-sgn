@@ -587,7 +587,7 @@ function sgnFrame(renderView){
  };
 }
 </script><link rel="stylesheet" href="assets/css/sgn-menu-v2.css"><style id="menu-default-closed">html body #ftApp:not(.ft-mobile-open) #ftSidebar{display:none!important}
-html body #ftApp:not(.ft-mobile-open) .ft-main{margin-left:0!important;width:100%!important;max-width:100%!important}</style></head>
+html body #ftApp:not(.ft-mobile-open) .ft-main{margin-left:0!important;width:100%!important;max-width:100%!important}</style><script defer src="sgn-mobile.js?v=20261222a"></script></head>
 <body>
 <div class="ft-app" id="ftApp">
 <aside class="ft-sidebar sgn-menu" id="ftSidebar" aria-label="Điều hướng chính">
@@ -1579,7 +1579,7 @@ async function writeCloudState(){
   console.error("Cloud sync failed:",error);
   const status=document.getElementById("status");
   if(status){status.textContent="Chưa đồng bộ được lên đám mây: "+(error.message||"Lỗi kết nối")+". Dữ liệu trên thiết bị vẫn được giữ.";status.className="status warn";}
-  if(error.message.includes("Phiên đăng nhập")||error.message.includes("hết hạn")){cloudReady=false;clearStoredToken();location.replace("index.html");}
+  if(error.message.includes("Phiên đăng nhập")||error.message.includes("hết hạn")){cloudReady=false;clearStoredToken();location.replace("index.html?next=soan-booking.html");}
  }finally{syncInFlight=false;}
 }
 function scheduleCloudSync(){if(!cloudReady||!activeUser)return;clearTimeout(syncTimer);syncTimer=setTimeout(()=>writeCloudState(),900);}
@@ -1594,7 +1594,7 @@ document.getElementById("cloudSignOut").addEventListener("click",async()=>{
 (async()=>{
  const stored=getStoredToken();
  if(!stored?.token||!(Date.parse(stored.expiresAt)>Date.now())){
-  clearStoredToken();location.replace("index.html");return;
+  clearStoredToken();location.replace("index.html?next=soan-booking.html");return;
  }
  try{
   const [result,me]=await Promise.all([
@@ -1603,7 +1603,7 @@ document.getElementById("cloudSignOut").addEventListener("click",async()=>{
   ]);
   await restoreCloudState(result.username||stored.username,result.state||{},me?.profile);
  }catch(error){
-  if(error.status===401||error.status===403){clearStoredToken();location.replace("index.html");return;}
+  if(error.status===401||error.status===403){clearStoredToken();location.replace("index.html?next=soan-booking.html");return;}
   const message=document.createElement("p"),retry=document.createElement("button");
   message.textContent="Chưa tải được trang làm việc. Vui lòng kiểm tra kết nối và thử lại.";
   retry.textContent="Thử lại";
