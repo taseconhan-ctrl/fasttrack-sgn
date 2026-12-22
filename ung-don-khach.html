@@ -785,6 +785,7 @@ function bindCompactScroll(wrap){
  let last=0;
  wrap.addEventListener("scroll",()=>{
   const y=wrap.scrollTop;
+  if(jobNarrow.matches)return;
   if(y<20||y<last-8)app.classList.remove("shift-scrolled");
   else if(y>100&&y>last+8&&wrap.scrollHeight-wrap.clientHeight-y>130)app.classList.add("shift-scrolled");
   if(Math.abs(y-last)>8)last=y;
@@ -911,6 +912,7 @@ function phoneList(wrap,list,mode){
  }
  let last=0;
  wrap.addEventListener("scroll",()=>{
+  if(jobNarrow.matches)return;
   const top=wrap.scrollTop;
   if(top<18||top<last-8)$("app").classList.remove("foldJobs");
   else if(top>85&&top>last+8&&wrap.scrollHeight-top-wrap.clientHeight>100)$("app").classList.add("foldJobs");
@@ -956,6 +958,7 @@ function deskSetup(){
  $("fastJob").textContent="Nhận nhanh";$("acceptedTab").textContent="ĐÃ NHẬN";render()});
 }
 function deskMetrics(list){
+ syncJobDrawer();
  scopeMinute=Math.floor(Date.now()/60000);
  updateViewToggle();
  $("classicJob").textContent=classic?"Bảng mới":"Bảng gốc";
@@ -1028,6 +1031,36 @@ $("cards").addEventListener("click",e=>{
  try{localStorage.setItem("desk."+acceptedKey(b),btn.dataset.flag);render()}catch{say("Không lưu được ghi chú trên máy")}
 });
 
+const jobNarrow=window.matchMedia("(max-width:500px)");
+function syncJobDrawer(){
+ const toggle=$("jobDrawer");
+ if(!toggle)return;
+ const day=$("dateFilter").value;
+ const view=$("cards").hidden?"Bộ lọc":acceptedOnly?"Đã nhận":"Danh sách";
+ const label=[view,day&&day.slice(5).split("-").reverse().join("/")].filter(Boolean).join(" · ");
+ if(toggle.textContent!==label)toggle.textContent=label;
+ toggle.setAttribute("aria-label",label+" · "+(toggle.getAttribute("aria-expanded")==="true"?"Thu gọn":"Mở")+" thanh công cụ");
+}
+function installJobDrawer(){
+ const app=$("app"),nav=$("pickupListTab").parentElement;
+ const toggle=document.createElement("button");
+ toggle.type="button";toggle.id="jobDrawer";nav.id="jobNavigation";
+ toggle.setAttribute("aria-controls","jobNavigation shiftPanel");
+ toggle.setAttribute("aria-expanded","false");
+ nav.before(toggle);
+ app.classList.add("toolsClosed");
+ toggle.onclick=()=>{
+  const opening=app.classList.contains("toolsClosed");
+  app.classList.remove("foldJobs","shift-scrolled");
+  if(!opening&&$("cards").hidden)pickupMainTab(true,acceptedOnly);
+  app.classList.toggle("toolsClosed",!opening);
+  toggle.setAttribute("aria-expanded",String(opening));
+  syncJobDrawer();
+  requestAnimationFrame(pickupFitFrame);
+ };
+ $("dateFilter").addEventListener("change",syncJobDrawer);
+ jobNarrow.addEventListener("change",()=>app.classList.remove("foldJobs","shift-scrolled"));
+}
 function setupShiftView(){
  if(!shiftView)return;
  const tab=document.createElement("button");tab.id="acceptedTab";tab.type="button";tab.setAttribute("role","tab");tab.setAttribute("aria-selected","false");tab.textContent="ĐÃ NHẬN";tab.onclick=()=>{if(jobScope==="mine")jobScope="";pickupMainTab(true,true)};$("pickupSetupTab").after(tab);tab.parentElement.classList.add("shift-tabs");
@@ -1038,7 +1071,7 @@ function setupShiftView(){
  const link=document.querySelector('#ftSidebar a[href="ung-don-khach.html?tab=nhan-don"]');
  link?.classList.add("active");link?.setAttribute("aria-current","page");
  const bar=$("shiftPanel"),select=$("shiftChoice");
- bar.hidden=false;setupQuickMode();deskSetup();
+ bar.hidden=false;setupQuickMode();deskSetup();installJobDrawer();
  for(const [key,[start,end]] of Object.entries(shiftHours)){
   const hour=h=>String(h%24).padStart(2,"0")+":00";
   select.add(new Option(key+" · "+hour(start)+" – "+hour(end),key));
@@ -1648,7 +1681,7 @@ function pickupFitFrame(){const frame=$("cards").querySelector(".table-scale"),t
   const wrap=$("cards").querySelector(".tablewrap");if(wrap)wrap.scrollTop=0;
  }
  $("acceptedTab")?.setAttribute("aria-selected",String(list&&acceptedOnly));
-$("pickupSetupPane").hidden=list;$("cards").hidden=!list;$("pickupListTab").setAttribute("aria-selected",String(list&&!acceptedOnly));$("pickupSetupTab").setAttribute("aria-selected",String(!list));if(list)requestAnimationFrame(()=>{render();pickupFitFrame()})}$("pickupListTab").onclick=()=>pickupMainTab(true);$("pickupSetupTab").onclick=()=>pickupMainTab(false);
+$("pickupSetupPane").hidden=list;$("cards").hidden=!list;if(shiftView)syncJobDrawer();$("pickupListTab").setAttribute("aria-selected",String(list&&!acceptedOnly));$("pickupSetupTab").setAttribute("aria-selected",String(!list));if(list)requestAnimationFrame(()=>{render();pickupFitFrame()})}$("pickupListTab").onclick=()=>pickupMainTab(true);$("pickupSetupTab").onclick=()=>pickupMainTab(false);
 setupShiftView();
 const requestedTab = new URLSearchParams(location.search).get("tab");
 if (shiftView) pickupMainTab(true, true);
@@ -2654,4 +2687,17 @@ html body #ftApp #ftMain #app#app.phoneDesk.phoneDesk.shift-work{
 }
 .inlineAgency{display:none}
 @media(max-width:500px){.phoneList:not(.mini) .inlineAgency{display:block}}
+#ftApp #ftMain #app #jobDrawer{display:none}
+@media(max-width:500px){
+ html body #ftApp #ftMain #app.shift-work#app #jobDrawer{
+  display:flex!important;align-items:center;justify-content:space-between;flex:none;width:100%!important;box-sizing:border-box;
+  margin:2px 0 4px!important;padding:0 13px!important;min-height:36px!important;height:36px!important;
+  background:#e7effd!important;color:#1a458b!important;border:1px solid #cfddf4!important;border-radius:9px!important;
+  font:650 14px/1.2 system-ui!important;touch-action:manipulation
+ }
+ #jobDrawer::after{content:"";width:8px;height:8px;border:solid currentColor;border-width:0 2px 2px 0;transform:translateY(-2px) rotate(45deg)}
+ #jobDrawer[aria-expanded=true]::after{transform:translateY(2px) rotate(225deg)}
+ html body #ftApp #ftMain #app#app.shift-work.toolsClosed :is(#jobNavigation,#shiftPanel,#deskTools),
+ html body #ftApp #ftMain #app#app.shift-work.toolsClosed #cards>:is(.pickup-day-tabs,.pickup-actions){display:none!important}
+}
 </style></body></html>
