@@ -1160,11 +1160,11 @@ function updateBookingContact(index){
 function internalHtml(b){
  const dt=parseDateTime(b.date,b.time);
  let eta="(thiếu ngày/giờ)";
- if(dt){dt.setMinutes(dt.getMinutes()-90);eta=fmtDateTime(dt)}
+ if(dt){dt.setMinutes(dt.getMinutes()-90);eta=fmtDateTime(dt).slice(-5)}
  let terminal="";
  const f=b.flight.toUpperCase();
  if(/^VJ/.test(f))terminal="T1";else if(f)terminal="T3";
- const f1=`Tên khách:\n\n${b.names.map((n,i)=>`${i+1}. ${n}`).join("\n")}\n\nChuyến bay: ${b.flight}\nGiờ bay: ${b.time}\nGiờ đến sân bay: ${eta}\nTerminal: ${terminal||"(chưa xác định)"}\n\nGhi chú: Em xin hỗ trợ ${b.pax} khách ngày mai ${b.date} ạ`;
+ const f1=`Tên khách:\n${b.names.map((n,i)=>`${i+1}. ${n}`).join("\n")}\nChuyến bay: ${b.flight}\nGiờ bay: ${b.time}\nGiờ đến sân bay: ${eta}\nGa: ${terminal||"(chưa xác định)"}\nGhi chú: Em xin hỗ trợ ${b.pax} khách ngày mai ${b.date} ạ`;
  let f2="";
  if(/^VN/i.test(b.flight)){
    const ticket=b.tickets.filter(Boolean).join(", ")||"( để trống )";
