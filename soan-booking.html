@@ -1157,6 +1157,20 @@ function updateBookingContact(index){
  if(!email)b.warnings.push("Không có email khách");
  if(!historyView)renderFilteredBookings();saveReviewItems([b]);toast("Đã cập nhật liên hệ và lưu lại lịch sử booking.");
 }
+function domesticPNR(b){
+ const codes=new Set();
+ function add(value){
+  const code=String(value||"").trim().toUpperCase();
+  if(/^[A-Z0-9]{6}$/.test(code)&&/[A-Z]/.test(code)&&code!==String(b.order||"").trim().toUpperCase())codes.add(code);
+ }
+ add(b.pnr);
+ for(const field of [b.raw,b.notes,b.note,b.remarks,b.special_requirements]){
+  const text=String(field||"").normalize("NFC");
+  const label=/(?:^|[^\p{L}\p{N}])(?:PNR|mã[ \t]+đặt[ \t]+chỗ|ma[ \t]+dat[ \t]+cho|booking[ \t]+(?:reference|ref|locator)|record[ \t]+locator)(?![\p{L}\p{N}])[ \t]*(?:[:=#-][ \t]*)?(?:\r?\n[ \t]*)?([A-Z0-9]{6})(?![\p{L}\p{N}_-])/giu;
+  for(const match of text.matchAll(label))add(match[1]);
+ }
+ return [...codes].join(", ");
+}
 function internalHtml(b){
  const dt=parseDateTime(b.date,b.time);
  let eta="(thiếu ngày/giờ)";
@@ -1167,8 +1181,8 @@ function internalHtml(b){
  const f1=`Tên khách:\n${b.names.map((n,i)=>`${i+1}. ${n}`).join("\n")}\nChuyến bay: ${b.flight}\nGiờ bay: ${b.time}\nGiờ đến sân bay: ${eta}\nGa: ${terminal||"(chưa xác định)"}\nGhi chú: Em xin hỗ trợ ${b.pax} khách ngày mai ${b.date} ạ`;
  let f2="";
  if(/^VN/i.test(b.flight)){
-   const ticket=b.tickets.filter(Boolean).join(", ")||"( để trống )";
-   f2=`Tên Khách\n\n${b.names.join("\n")}\n\nChuyến bay: ${b.flight}\nGiờ bay: ${b.time}\nmã đặt chỗ: ${ticket}\n\nYêu cầu: xin ghế cao và quầy ưu tiên\n\nEm xin hỗ trợ ( ${b.pax} ) khách ngày mai ${b.date} ạ`;
+   const pnr=domesticPNR(b);
+   f2=`Tên Khách:\n${b.names.map((n,i)=>`${i+1}. ${n}`).join("\n")}\nChuyến bay: ${b.flight}\nGiờ bay: ${b.time}\nmã đặt chỗ:${pnr?" "+pnr:""}\nYêu cầu: xin ghế cao và quầy ưu tiên\nEm xin hỗ trợ ${b.pax} khách ngày mai ${b.date} ạ`;
  }
  return `<h3>COPY NỘI BỘ – FORM 1</h3><pre>${esc(f1)}</pre>${copyButton(f1,"Copy Form 1")}${f2?`<h3>FORM 2 – VIETNAM AIRLINES</h3><pre>${esc(f2)}</pre>${copyButton(f2,"Copy Form 2")}`:""}`;
 }
