@@ -840,7 +840,8 @@ function phoneControls(){
  if($("findJob").value)$("app").classList.add("searchJobs");
  $("fastJob").textContent=focusJobs?"Thoát nhanh":"Nhận nhanh";
  $("acceptedTab").textContent="Đã nhận";
- $("metrics").querySelector('[data-metric=free]').firstChild.textContent="Chưa NV ";
+ const freeMetric=$("metrics").querySelector('[data-metric=free]');
+ if(freeMetric)freeMetric.firstChild.textContent="Chưa NV ";
  for(const btn of $("metrics").children){const label=document.createElement("span");label.textContent=btn.firstChild.textContent.trim();btn.firstChild.replaceWith(label)}
  for(const opt of $("shiftChoice").options)if(opt.value)opt.textContent=opt.value+" · "+shiftHours[opt.value].map(h=>String(h%24).padStart(2,"0")).join("–");
 }
@@ -960,7 +961,8 @@ function deskMetrics(list){
  $("byPartner").textContent="Đối tác "+(selectedFilters.agency.size||"▾");
  $("byType").textContent="Dịch vụ "+(selectedFilters.service.size||"▾");
  const rows=filtered(true),arr=rows.filter(isArrivalBooking).length;
- const metrics=[["all","Tổng đơn",rows.length],["pax","Khách",rows.reduce((n,b)=>n+pickupGuestCount(b),0)],["arrival","Đón",arr],["departure","Tiễn",rows.length-arr],["free","Chưa có NV",rows.filter(pendingAssignment).length],["assigned","Đã nhận",(acceptedOnly?list:rows).filter(acceptedMatch).length]];
+ const metrics=[["all","Tổng đơn",rows.length],["pax","Khách",rows.reduce((n,b)=>n+pickupGuestCount(b),0)],["arrival","Đón",arr],["departure","Tiễn",rows.length-arr],...(acceptedOnly?[]:[["free","Chưa có NV",rows.filter(pendingAssignment).length]]),["assigned","Đã nhận",(acceptedOnly?list:rows).filter(acceptedMatch).length]];
+ $("metrics").style.gridTemplateColumns="repeat("+metrics.length+",1fr)";
  $("metrics").innerHTML=metrics.map(([key,label,n])=>'<button data-metric="'+key+'" aria-pressed="'+(!focusJobs&&key===(acceptedOnly?"assigned":unassignedOnly?"free":pickupDirection))+'">'+label+' <b>'+n+'</b></button>').join("");
 }
 function deskSync(rows){
