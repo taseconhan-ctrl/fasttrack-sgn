@@ -943,13 +943,7 @@ function deskSetup(){
  $("fastJob").onclick=()=>{focusJobs=!focusJobs;classic=false;if(focusJobs){pickupMainTab(true,false)}render()};
  $("metrics").onclick=e=>{
   const k=e.target.closest("button")?.dataset.metric;if(!k)return;
-  if(k==="pax"){
-   const rows=filtered(true);
-   const sum=a=>a.reduce((n,b)=>n+pickupGuestCount(b),0);
-   alert("Khách trong ca và bộ lọc hiện tại\nĐón · "+sum(rows.filter(isArrivalBooking))+" khách\nTiễn · "+sum(rows.filter(b=>!isArrivalBooking(b)))+" khách\nTổng · "+rows.length+" khách chính + "+(sum(rows)-rows.length)+" khách đi cùng");
-   return;
-  }
-  focusJobs=false;unassignedOnly=k==="free";if(unassignedOnly||k==="all"){jobScope="";selectedFilters.staff.clear();updateFilterButtons()}
+  focusJobs=false;unassignedOnly=k==="free";if(unassignedOnly){jobScope="";selectedFilters.staff.clear();updateFilterButtons()}
 
   const accepted=k==="assigned"||(acceptedOnly&&["arrival","departure"].includes(k));if(accepted){if(!acceptedOnly)assignedFilter="*";jobScope=""}
   pickupMainTab(true,accepted);
@@ -970,7 +964,7 @@ function deskMetrics(list){
  $("byPartner").textContent="Đối tác "+(selectedFilters.agency.size||"▾");
  $("byType").textContent="Dịch vụ "+(selectedFilters.service.size||"▾");
  const rows=filtered(true),arr=rows.filter(isArrivalBooking).length;
- const metrics=[["all","Tổng đơn",rows.length],["pax","Khách",rows.reduce((n,b)=>n+pickupGuestCount(b),0)],["arrival","Đón",arr],["departure","Tiễn",rows.length-arr],...(acceptedOnly?[]:[["free","Chưa có NV",rows.filter(pendingAssignment).length]]),["assigned","Đã nhận",(acceptedOnly?list:rows).filter(acceptedMatch).length]];
+ const metrics=[["arrival","Đón",arr],["departure","Tiễn",rows.length-arr],...(acceptedOnly?[]:[["free","Chưa có NV",rows.filter(pendingAssignment).length]]),["assigned","Đã nhận",(acceptedOnly?list:rows).filter(acceptedMatch).length]];
  $("metrics").style.gridTemplateColumns="repeat("+metrics.length+",1fr)";
  $("metrics").innerHTML=metrics.map(([key,label,n])=>'<button data-metric="'+key+'" aria-pressed="'+(!focusJobs&&key===(acceptedOnly?"assigned":unassignedOnly?"free":pickupDirection))+'">'+label+' <b>'+n+'</b></button>').join("");
 }
