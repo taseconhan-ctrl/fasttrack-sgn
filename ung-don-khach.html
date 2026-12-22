@@ -572,6 +572,7 @@ function assignedPicker(note,count){
  const field=document.createElement("label"),select=document.createElement("select");
  field.id="assignedField";select.id="assignedStaff";
  if(shiftView){
+  if(currentOwnerKey())field.classList.add("linkedOwner");
   field.textContent=currentOwnerKey()?"NV nhận việc · "+(profile.full_name||profile.username)+" · "+count+" đơn":"Tài khoản chưa liên kết nhân viên SGN";
   const line=document.createElement("div");line.id="assignedLine";line.append(field,note);$("cards").prepend(line);
   return;
@@ -866,6 +867,7 @@ function phoneList(wrap,list,mode){
   guest.setAttribute("role","button");guest.tabIndex=0;guest.setAttribute("aria-expanded","false");
   const ref=line("orderTap",...q(".ref").childNodes);
   const head=line("jobHead",q(".when b"),q(".flight button"),q(".product span"));
+  if(acceptedOnly&&!compact){const agency=line("inlineAgency",q(".partner").textContent);head.insertBefore(agency,head.lastElementChild)}
   const identity=line("jobIdentity",guest,ref);
   const meta=line("jobMeta",q(".partner").textContent,line("jobOwner",q(".owner").textContent));
   const timing=line("jobTiming",q(".shift-note"),q(".when label"));
@@ -1574,7 +1576,8 @@ async function pickupContacts(){
    renderHandover(rows,byId);
    if(acceptedOnly&&$("acceptedCopy")&&rows.size){
     $("acceptedCopy").disabled=false;
-    $("acceptedNote").textContent="Copy Subject + SĐT · "+rows.size+" đơn";
+    const ready=document.createElement("span");ready.className="copyReady";ready.textContent="Copy Subject + SĐT · "+rows.size+" đơn";
+    $("acceptedNote").replaceChildren(ready);
    }
   }
  }catch{if(run===contactRun){
@@ -1761,7 +1764,7 @@ function pickupExportButton(list){const b=document.createElement("button");b.typ
  bar.className="pickup-actions";
  b.innerHTML='<svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m-5-5 5 5 5-5M4 16v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/></svg>Xuất Sheet';
  if(acceptedOnly){
-  b.id="acceptedCopy";b.disabled=true;
+  b.id="acceptedCopy";b.disabled=true;b.title="Copy Subject + SĐT";
   b.textContent="Copy "+({arrival:"đón",departure:"tiễn",all:"tất cả"}[pickupDirection]);
   b.onclick=()=>copyAccepted(list);
   const note=document.createElement("div");note.id="acceptedNote";note.setAttribute("role","status");
@@ -2622,4 +2625,33 @@ html body #ftApp #ftMain .ft-topbar #pickupServerClock[data-stale]{color:#ffe7a6
 #ftApp #ftMain #app #cards #assignedLine{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:4px;flex:none;margin:3px 0 6px}
 #ftApp #ftMain #app #cards #assignedField{display:flex;align-items:center;gap:6px;color:#254679!important;font:600 12px system-ui;max-width:100%;white-space:nowrap}
 #ftApp #ftMain #app #cards #assignedStaff{width:min(225px,46vw)!important;min-width:0!important;background:white!important;color:#194984!important;border:1px solid #abc3e5!important;border-radius:8px;padding:4px!important;min-height:34px!important;font:600 13px system-ui!important}
+@media(max-width:500px){
+html body #ftApp #ftMain #app#app.phoneDesk.phoneDesk.shift-work{
+ & #metrics button[data-metric]{display:flex!important;flex-direction:row!important;justify-content:center!important;gap:3px!important;flex-wrap:wrap!important;row-gap:0!important;height:32px!important;min-height:32px!important;padding:0!important}
+ & #metrics button[data-metric] b{font-size:14px!important}
+ & #metrics button[data-metric] span{font-size:10px!important}
+ & #metrics:has([data-metric=free]) button[data-metric]{flex-direction:column!important;gap:0!important;height:36px!important}
+ & #cards .phoneList .orderTap{flex:none}
+ & #cards #deskTools .pickup-actions:has(#acceptedCopy){display:grid!important;grid-template-columns:minmax(0,1fr) 25% auto!important;gap:3px!important;width:100%!important;align-items:center!important}
+ & #cards #deskTools .pickup-actions:has(#acceptedCopy) .pickup-direction{width:100%!important;min-width:0!important;padding:1px!important}
+ & #cards #deskTools .pickup-actions:has(#acceptedCopy) .pickup-direction button{font-size:11px!important;padding:0!important;min-width:0!important;white-space:nowrap!important}
+ & #cards #deskTools .pickup-actions:has(#acceptedCopy) #jobScope{width:100%!important;min-width:0!important;padding:0 2px!important;font-size:11px!important}
+ & #cards #deskTools #acceptedCopy{height:32px!important;min-height:32px!important;padding:0 6px!important;font-size:11px!important;white-space:nowrap!important}
+ & #cards #assignedLine{margin:0!important;gap:0!important}
+ & #cards #assignedField.linkedOwner,& #cards #assignedLine:has(.linkedOwner):has(.copyReady){display:none!important}
+ & #cards .phoneList:not(.mini) .desk .jobCard{padding:3px 7px 5px;gap:1px;margin:0 0 4px;border-radius:9px}
+ & #cards .phoneList:not(.mini) .desk .jobCard .jobHead{gap:7px;justify-content:flex-start;flex-wrap:wrap;row-gap:1px}
+ & #cards .phoneList:not(.mini) .desk .jobCard .jobHead span{font-size:11px;padding:2px 5px}
+ & #cards .phoneList:not(.mini) .jobHead .inlineAgency{font:500 11px/1.2 system-ui;color:#526886;min-width:0;overflow-wrap:anywhere}
+ & #cards .phoneList:not(.mini) .jobCard:has(.inlineAgency) .jobMeta{display:none}
+ & #cards .phoneList:not(.mini) .jobCard .guestTap{font-size:14px;min-height:27px}
+ & #cards .phoneList:not(.mini) .jobCard .jobTools{border:0;padding-top:1px}
+ & #cards .phoneList:not(.mini) .jobCard .jobTools button{padding:0 6px!important;min-width:34px!important}
+}
+}
+@media(max-width:389px){
+ html body #ftApp #ftMain #app#app.phoneDesk.phoneDesk.shift-work #metrics button[data-metric]{flex-direction:column!important;gap:0!important;height:36px!important}
+}
+.inlineAgency{display:none}
+@media(max-width:500px){.phoneList:not(.mini) .inlineAgency{display:block}}
 </style></body></html>
