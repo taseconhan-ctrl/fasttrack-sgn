@@ -977,7 +977,35 @@ function deskSync(rows){
 
 }
 function jobKey(b){return JSON.stringify([b.service_date,timeText(b.service_time),serviceKey(b.flight).replace(/\s/g,""),serviceKey(pickupGuestName(b.guest_name))])}
+function localFinishKey(b){
+ const key=acceptedKey(b);
+ return key?"desk.finished."+key:"";
+}
+function localFinished(b){
+ const key=localFinishKey(b);
+ try{return !!key&&localStorage.getItem(key)==="1"}catch{return false}
+}
+function finishLabel(done){return done?"Hoàn tác":"Hoàn thành"}
+function toggleLocalFinish(btn){
+ const row=btn.closest("tr[data-row-id]");
+ const b=bookings.find(v=>String(v.id)===row?.dataset.rowId);
+ const key=b&&localFinishKey(b);
+ if(!key)return say("Thiếu thông tin để lưu hoàn thành.");
+ const done=!localFinished(b);
+ try{
+  if(done)localStorage.setItem(key,"1");else localStorage.removeItem(key);
+ }catch{return say("Không lưu được trạng thái trên máy.")}
+ btn.textContent=finishLabel(done);
+ btn.setAttribute("aria-pressed",String(done));
+ const badge=row.querySelector(".localFinishBadge");
+ if(badge)badge.hidden=!done;
+}
+$("cards").addEventListener("click",event=>{
+ const btn=event.target.closest("button[data-local-finish]");
+ if(btn)toggleLocalFinish(btn);
+});
 function deskRow(b,counts){
+ const finished=localFinished(b);
  const id=esc(b.id),arr=isArrivalBooking(b),name=pickupGuestName(b.guest_name),pax=pickupGuestCount(b);
  const note=String(b.guest_name||"").normalize("NFC").trim().slice(name.length).replace(/\(?\+\s*\d+\)?/g,"").replace(/^[\s_.,;:|/-]+/,"");
  const flight=String(b.flight||"").toUpperCase().replace(/\s/g,""),type=serviceKey(b.service_type);
@@ -994,12 +1022,12 @@ function deskRow(b,counts){
  return '<tr data-row-id="'+id+'">'+
  '<td class="when"><b>'+esc(timeText(b.service_time))+'</b>'+shiftTimeNote(b)+(arr?'':'<label><input aria-label="ETA đến sân bay" placeholder="ETA" type="text" inputmode="numeric" maxlength="5" data-eta="'+id+'" value="'+esc(timeText(b.estimated_arrival_time))+'"></label>')+'</td>'+
  '<td class="flight"><button data-edit="'+id+'" title="Chỉnh booking">'+esc(flight||"Thiếu mã")+'</button></td>'+
- '<td class="person"><b>'+esc(name||"Chưa có tên")+'</b> '+(pax>1?'<em>+'+(pax-1)+'</em>':'')+(note?'<small>'+esc(note)+'</small>':'')+alert.map(x=>'<small class="issue">'+x+'</small>').join("")+'</td>'+
+ '<td class="person"><b><span class="localFinishBadge" role="img" aria-label="Đã hoàn thành trên máy" title="Đã hoàn thành trên máy"'+(finished?'':' hidden')+'>✓</span>'+esc(name||"Chưa có tên")+'</b> '+(pax>1?'<em>+'+(pax-1)+'</em>':'')+(note?'<small>'+esc(note)+'</small>':'')+alert.map(x=>'<small class="issue">'+x+'</small>').join("")+'</td>'+
  '<td class="partner">'+(keyPartnerBooking(b)?'★ ':'')+esc(pickupAgencyLabel(b.agency))+'</td>'+
  '<td class="product"><span title="'+esc(b.service_type)+'" class="'+(style||(arr?"in":"out"))+'">'+(arr?"Đón ":"Tiễn ")+level+'</span></td>'+
  '<td class="ref"><a class="sgn-order-link" hidden target="_blank" rel="noopener noreferrer">'+order+' &#8599;</a><span>'+order+'</span></td>'+
  '<td class="copies">'+pickupCopyButtons(b)+'</td><td class="channels"><div class="sgn-contact"></div><small class="missing"></small></td>'+
- '<td class="owner">'+owner+'</td><td class="progress">'+acceptedButton(b)+'<details><summary>'+(flag==="issue"?"Cần xử lý":sent?(flag==="reply"?"Đã phản hồi":"Đã nhắn"):free?(pastFlight(b)?"Qua giờ":"Chưa nhận"):"Đã nhận")+'</summary><div><small>Ghi chú trên máy</small><button data-flag="issue">Cần xử lý</button>'+(sent?'<button data-flag="reply">Đã phản hồi</button>':'')+'<button data-flag="">Xóa ghi chú</button></div></details></td></tr>';
+ '<td class="owner">'+owner+'</td><td class="progress">'+acceptedButton(b)+'<details><summary>'+(flag==="issue"?"Cần xử lý":sent?(flag==="reply"?"Đã phản hồi":"Đã nhắn"):free?(pastFlight(b)?"Qua giờ":"Chưa nhận"):"Đã nhận")+'</summary><div><small>Ghi chú trên máy</small><button data-flag="issue">Cần xử lý</button><button type="button" data-local-finish aria-pressed="'+finished+'">'+finishLabel(finished)+'</button>'+(sent?'<button data-flag="reply">Đã phản hồi</button>':'')+'<button data-flag="">Xóa ghi chú</button></div></details></td></tr>';
 }
 function deskRender(list,x,y){
  const counts=new Map();
@@ -2807,4 +2835,9 @@ html body #ftApp #ftMain #app#app.phoneDesk.phoneDesk.shift-work{
  html body #ftApp #ftMain #app#app.phoneDesk #cards .phoneList .desk .jobCard.keyPartner{background:#fff2c6!important;border-color:#e6b743;border-left-color:var(--jobAccent,#d39400)!important}
  html body #ftApp #ftMain #app#app.phoneDesk #cards .phoneList .desk .jobCard.keyPartner .inlineAgency{font-weight:700;color:#754100}
 }
+</style><style>
+html body #ftApp #ftMain #app #cards .localFinishBadge:not([hidden]){display:inline-grid!important;place-items:center;background:#08754e!important;color:white!important;font:bold 13px system-ui!important;border-radius:50%;height:19px;width:19px;vertical-align:middle;margin-right:5px}
+#cards .localFinishBadge[hidden]{display:none!important}
+html body #ftApp #ftMain #app #cards .desk details div button[data-local-finish]{background:#08754e!important;color:#fff!important;border:1px solid #08754e!important;border-radius:8px!important;min-height:34px!important;white-space:normal!important;padding:4px 7px!important}
+html body #ftApp #ftMain #app #cards .desk details div button[data-local-finish][aria-pressed=true]{background:#e0f7ed!important;color:#07583b!important}
 </style></body></html>
