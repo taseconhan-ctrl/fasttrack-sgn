@@ -1351,7 +1351,11 @@ function greeting(b){
  if(!refundEligible(b)) return b.names.length?"Dear "+b.names.join(b.names.length===2?" and ":", ")+",":"Dear Guest,";
  return b.names.length?"Dear Mr./Ms. "+b.names.join(b.names.length===2?" and ":", ")+",":"Dear Mr./Ms.,";
 }
-function signature(staff,phone,hotline){return `Best regards,\n${staff}\nPhone/WhatsApp\n${phone?"Me: "+phone+"\n":""}Hotline: ${hotline}`}
+const hotlineSender=Symbol("hotline");
+function isHotlineSender(staff){return staff===hotlineSender}
+function signature(staff,phone,hotline){
+ if(isHotlineSender(staff))return `Best regards,\nFast Track Team | Tan Son Nhat International Airport\nHotline: ${hotline}`;
+ return `Best regards,\n${staff}\nPhone/WhatsApp\n${phone?"Me: "+phone+"\n":""}Hotline: ${hotline}`}
 function refundBody(b,staff,phone,hotline){
  const g=greeting(b),sig=signature(staff,phone,hotline),ref=b.order?`\n\nBooking Reference: ${b.order}`:"";
  return `${g}\n\nThank you for choosing our Fast Track service.${ref}\n\nWe regret to inform you that we currently do not provide Fast Track services for domestic departures, as domestic airport procedures are generally less crowded and less complicated.\n\nTherefore, we kindly ask you to cancel your booking and contact the booking platform or agency to request a refund.\n\nWe sincerely apologize for the inconvenience and appreciate your understanding.\n\n${sig}`;
@@ -1361,24 +1365,26 @@ function bodyEnglish(b,staff,phone,hotline){
  const g=greeting(b), sig=signature(staff,phone,hotline);
  const ref=b.order?`\n\nBooking Reference: ${b.order}`:"";
  const d=refundEligible(b)?b.date:dateLong(b);
+ const team=isHotlineSender(staff);
+ const sender=team?"We will be assisting you":`My name is ${staff}, and I will be assisting you`;
  if(direction(b)==="ARRIVAL"){
-  const meeting=isPartner(b)?"I’ll be waiting for you before passport control with a welcome sign.":`Before passport control, please look for the welcome sign shown here: ${WELCOME}`;
-  let intro=`${g}\n\nMy name is ${staff}, and I will be assisting you with the Fast Track arrival service for flight ${b.flight} at Tan Son Nhat International Airport on ${d}.\n\n${meeting}`;
+  const meeting=isPartner(b)?`${team?"We’ll":"I’ll"} be waiting for you before passport control with a welcome sign.`:`Before passport control, please look for the welcome sign shown here: ${WELCOME}`;
+  let intro=`${g}\n\n${sender} with the Fast Track arrival service for flight ${b.flight} at Tan Son Nhat International Airport on ${d}.\n\n${meeting}`;
   const special=/vip|full|business class|thương gia/i.test(b.service);
   const pax=Number(b.pax)||b.names.length;
-  if(!isPartner(b)&&pax>0&&pax<5&&!special) intro+=`\n\nAfter landing, please send me a message so I can assist you. If you cannot find me, please go to the clock area in the center of the immigration hall.`;
+  if(!isPartner(b)&&pax>0&&pax<5&&!special) intro+=`\n\nAfter landing, please send ${team?"us":"me"} a message so ${team?"we":"I"} can assist you. If you cannot find ${team?"us":"me"}, please go to the clock area in the center of the immigration hall.`;
   return intro+ref+"\n\n"+sig;
  }
 
  if(direction(b)==="DEPARTURE"){
-  let intro=`${g}\n\nMy name is ${staff}, and I will be assisting you with the Fast Track departure service for flight ${b.flight} at Tan Son Nhat International Airport on ${d}.\n\nMay I know what time you expect to arrive at the airport?`;
+  let intro=`${g}\n\n${sender} with the Fast Track departure service for flight ${b.flight} at Tan Son Nhat International Airport on ${d}.\n\nMay ${team?"we":"I"} know what time you expect to arrive at the airport?`;
   if(!refundEligible(b)) {
-   if(isPriority(b)||isPartner(b)||isFull(b)) intro+="\n\nOnce I know your arrival time, I’ll confirm where to meet you.";
-   else intro+="\n\nPlease check in with your airline first and drop off any bags you’d like to check. Then go to the meeting point in front of H-10, at the end of check-in row H. Once you’re there, please send me a message so I can meet you.";
+   if(isPriority(b)||isPartner(b)||isFull(b)) intro+=team?"\n\nOnce we know your arrival time, we’ll confirm where to meet you.":"\n\nOnce I know your arrival time, I’ll confirm where to meet you.";
+   else intro+=`\n\nPlease check in with your airline first and drop off any bags you’d like to check. Then go to the meeting point in front of H-10, at the end of check-in row H. Once you’re there, please send ${team?"us":"me"} a message so ${team?"we":"I"} can meet you.`;
   }
   return intro+ref+"\n\n"+sig;
  }
- return `${g}\n\nMy name is ${staff}, and I will be assisting you with the Fast Track service for flight ${b.flight} at Tan Son Nhat International Airport on ${d}.${ref}\n\nPlease let me know if you need any assistance.\n\n${sig}`;
+ return `${g}\n\n${sender} with the Fast Track service for flight ${b.flight} at Tan Son Nhat International Airport on ${d}.${ref}\n\nPlease let ${team?"us":"me"} know if you need any assistance.\n\n${sig}`;
 }
 function guestAddressVN(b){
  const neutral="anh/chị";
@@ -1406,6 +1412,13 @@ function bodyVietnamese(b,staffVN){
   .replace(/(?:\s+|\/)(?:mr|mrs|ms|miss)\.?$/iu,"")
   .replace(/\s*\+\s*\d+$/,"").replace(/\s*\/\s*/g," ").trim()).filter(Boolean);
  const guestNames=names.length>1?names.slice(0,-1).join(", ")+" và "+names.at(-1):(names[0]||"");
+ if(isHotlineSender(staffVN)){
+  const hello=`Xin chào ${address}${guestNames?" "+guestNames:""},\n\nChúng tôi là đội ngũ Fast Track tại sân bay Tân Sơn Nhất. Chúng tôi sẽ hỗ trợ ${address} làm thủ tục cho chuyến bay ${b.flight} ngày ${b.date} lúc ${b.time}.`;
+  const detail=direction(b)==="ARRIVAL"
+   ?`Chúng tôi sẽ cầm biển đón và chờ ${address} trước khu vực nhập cảnh.`
+   :`${opening} vui lòng cho chúng tôi biết giờ dự kiến đến sân bay${isDomestic(b)?" và liệu mình có hành lý ký gửi không":""} ạ.`;
+  return `${hello}\n\n${detail}\n\nChúng tôi cảm ơn ${address}.`;
+ }
  const intro=`Em chào ${address}${guestNames?" "+guestNames:""},\n\nEm là ${staffVN}, nhân viên sẽ hỗ trợ mình làm thủ tục cho chuyến bay ${b.flight}, ngày ${b.date} lúc ${b.time}.`;
  if(direction(b)==="ARRIVAL") return `${intro}\n\nEm sẽ đợi ${address} trước khu vực nhập cảnh và cầm biển đón để ${address} dễ nhận ra em ạ.\n\nEm cảm ơn ${address} ạ.`;
  if(direction(b)==="DEPARTURE"&&isDomestic(b)) return `${intro}\n\n${opening} cho em hỏi mấy giờ mình đến sân bay và mình có hành lý ký gửi không ạ?\n\nEm cảm ơn ${address}.`;
@@ -1441,7 +1454,9 @@ return (b,contact,channel,account,saved=null)=>{
  const actual=clean(account.full_name||account.username);
  const profiles=allStaffProfiles();
  const staff=profiles[actual]||profiles[pickupStaffLabel(actual)]||Object.entries(profiles).find(([key])=>key.toLowerCase()===actual.toLowerCase())?.[1];
- const who=staff?.name||actual.normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[đĐ]/g,'D');
+ const team=clean(account.username).toLowerCase()==="hotline";
+ const staffVN=team?hotlineSender:staff?.vnName||actual;
+ const who=team?hotlineSender:staff?.name||actual.normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[đĐ]/g,'D');
  const names=[pickupGuestName(b.guest_name)].filter(Boolean);
  const booking={names,pax:pickupGuestCount(b),order:b.order_id,flight:b.flight,time:timeText(b.service_time),date:String(b.service_date||"").split('-').reverse().join('/'),agency:b.agency,service:b.service_type,raw:contact.priority?"ƯTCK":""};
  const englishBody=()=>(refundEligible(booking)?refundBody:bodyEnglish)(booking,who,staff?.phone||"","+84 866624188");
@@ -1452,11 +1467,11 @@ return (b,contact,channel,account,saved=null)=>{
    booking.raw+=/ưu tiên check.?in|priority check.?in|ƯTCK/i.test(saved.service||"")?" ƯTCK":"";
   }
   const out={sub:subject(booking)};
-  if(showVietnameseCopy(b))out.vi=bodyVietnamese(booking,staff?.vnName||actual);
+  if(showVietnameseCopy(b))out.vi=bodyVietnamese(booking,staffVN);
   else out.en=englishBody();
   return out;
  }
- const body=showVietnameseCopy(b)?bodyVietnamese(booking,staff?.vnName||actual):englishBody();
+ const body=showVietnameseCopy(b)?bodyVietnamese(booking,staffVN):englishBody();
  if(channel==="wa"&&/^[1-9]\d{7,14}$/.test(contact.phone||""))return "https://wa.me/"+contact.phone+"?text="+encodeURIComponent(body);
  if(channel==="mail"&&/^[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}$/i.test(contact.email||""))return gmailLink(contact.email,gmailBookingSubject(booking,"Fast Track SGN"),body);
  throw Error("Booking chưa có liên hệ hợp lệ.");
