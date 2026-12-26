@@ -2,7 +2,13 @@ import { GoogleAuth } from "npm:google-auth-library@9.15.1";
 
 const spreadsheet = "1eTcU6ydpv2KWLqW7tQTlEZ6_WyGPjfmTcWxJjsWwQJE";
 const api = "https://sheets.googleapis.com/v4/spreadsheets/" + spreadsheet;
-const columns = ["Agency", "Ống/Bãi", "ETA", "Flight", "Họ tên khách", "Giờ", "Loại dịch vụ", "Order", "NV phụ trách"];
+const columns = ["Agency", "Ống/Bãi", "ETA", "Flight", "Họ tên khách", "Loại dịch vụ", "Giờ", "Order", "NV phụ trách"];
+function shortStaff(value: string) {
+  const name=value.trim().replace(/^SGN\s*[-–:]\s*/i,"").replace(/\s*\+?\d[\d\s.-]{7,}$/,"").trim();
+  const key=name.normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/đ/gi,"d").toLowerCase().replace(/[^a-z]/g,"");
+  const map: Record<string,string>={tuankhanh:"Khanh",minhkhoa:"Khoa",vandiep:"Diệp",vietquang:"Quang",donghung:"Hưng",lengocduong:"Dương",ngocduong:"Dương",lyngocdung:"Dương",ngocnhan:"Nhân",thanhhung:"Hùng",thanhhang:"Hùng",nhatquang:"Nhật Quang",vuvanbinh:"Bình",trungan:"An",hungsgn:"Hùng",binhsgn:"Bình",khanh:"Khanh",khoa:"Khoa",diep:"Diệp",quang:"Quang",duong:"Dương",nhan:"Nhân",an:"An",binh:"Bình"};
+  return map[key] || name;
+}
 const cors = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers": "authorization, apikey, content-type",
@@ -25,8 +31,8 @@ Deno.serve(async req => {
       body: JSON.stringify({action: "me"}),
     });
     if (!me.ok) return reply(me.status, "Không thể xác nhận tài khoản nhân viên.");
-    const {date, rows} = await req.json();
-    if (typeof date !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(date) ||
+    const {date, rows, direction = "arrival"} = await req.json();
+    if (!["arrival","departure","all"].includes(direction) || typeof date !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(date) ||
         !Array.isArray(rows) || !rows.length || rows.length > 10000 ||
         !rows.every(row => Array.isArray(row?.values) && row.values.length === columns.length &&
           row.values.every((v: unknown) => typeof v === "string" && v.length <= 50000) &&
@@ -37,7 +43,7 @@ Deno.serve(async req => {
     if (!secret) return reply(503, "Chưa cấu hình tài khoản Google cho chức năng xuất Sheet.");
     const auth = new GoogleAuth({credentials: JSON.parse(secret), scopes: ["https://www.googleapis.com/auth/spreadsheets"]});
     const headers = {Authorization: "Bearer " + await auth.getAccessToken(), "Content-Type": "application/json"};
-    const title = date.split("-").reverse().join("/");
+    const title = (direction === "departure" ? "Tiễn " : direction === "all" ? "Tất cả " : "") + date.split("-").reverse().join("/");
     const existing = async () => {
       const res = await fetch(api + "?fields=sheets.properties(title)", {headers});
       if (!res.ok) throw new Error("lookup failed");
@@ -46,16 +52,34 @@ Deno.serve(async req => {
     const conflict = () => reply(409, "Tab " + title + " đã tồn tại. Dữ liệu cũ được giữ nguyên.");
     if (await existing()) return conflict();
     const sheetId = crypto.getRandomValues(new Uint32Array(1))[0] >>> 1;
-    const data = [{values: columns, bg: "#ffffff", fg: "#111111"}, ...rows].map((row, i) => ({
-      values: row.values.map((text: string) => ({
-        userEnteredValue: {stringValue: text}, userEnteredFormat: {backgroundColor: color(row.bg),
-          textFormat: {foregroundColor: color(row.fg), bold: i === 0}, wrapStrategy: "WRAP"},
+    // Do not force a text color: Google Sheets can adapt its default text to light/dark mode.
+    // Only accept the stable application palette; ignore legacy browser-computed shades.
+    const allowed = new Set(["#f5c2df","#c0ebce","#dceaff","#eae1f9","#e5e6f7","#ffedb6"]);
+    function safeFill(row: {bg:string,values:string[]}) {
+      if (allowed.has(row.bg.toLowerCase())) return row.bg;
+      const agency=row.values[0].normalize("NFD").replace(/[\u0300-\u036f]/g,"").toUpperCase();
+      if (/LINKCARE|URBOX|VIETTEL|THRYVE|P[. _-]*QUANG/.test(agency)) return "#f5c2df";
+      if (/FULL|VIP|BUSINESS/i.test(row.values[5])) return "#c0ebce";
+      return null;
+    }
+    const data = [{values: columns, bg: "#ffffff", warning: ""}, ...rows.map(r=>({
+      ...r, values:[...r.values.slice(0,5),r.values[6],r.values[5],r.values[7],shortStaff(r.values[8])],
+      warning: typeof r.warning === "string" ? r.warning.slice(0,500) : ""
+    }))].map((row, i) => ({
+      values: row.values.map((text: string, j: number) => ({
+        userEnteredValue: {stringValue: text},
+        ...(i > 0 && row.warning && (j === 3 || j === 6) ? {note: row.warning} : {}),
+        userEnteredFormat: {
+          ...(i > 0 && safeFill(row) ? {backgroundColorStyle:{rgbColor:color(safeFill(row)!)}} : {}),
+          textFormat: {bold: i === 0}, wrapStrategy: "CLIP", verticalAlignment: "MIDDLE"
+        },
       })),
     }));
     const requests = [
       {addSheet: {properties: {sheetId, title, gridProperties: {rowCount: Math.max(1000, data.length), columnCount: columns.length, frozenRowCount: 1}}}},
-      {updateCells: {start: {sheetId, rowIndex: 0, columnIndex: 0}, rows: data, fields: "userEnteredValue,userEnteredFormat"}},
-      {autoResizeDimensions: {dimensions: {sheetId, dimension: "COLUMNS", startIndex: 0, endIndex: columns.length}}},
+      {updateCells: {start: {sheetId, rowIndex: 0, columnIndex: 0}, rows: data, fields: "userEnteredValue,userEnteredFormat,note"}},
+      ...[85,80,53,75,258,85,65,63,112].map((pixelSize,i)=>({updateDimensionProperties:{range:{sheetId,dimension:"COLUMNS",startIndex:i,endIndex:i+1},properties:{pixelSize},fields:"pixelSize"}})),
+      {updateDimensionProperties:{range:{sheetId,dimension:"ROWS",startIndex:0,endIndex:data.length},properties:{pixelSize:21},fields:"pixelSize"}},
     ];
     const saved = await fetch(api + ":batchUpdate", {method: "POST", headers, body: JSON.stringify({requests})});
     if (!saved.ok) {
@@ -67,3 +91,4 @@ Deno.serve(async req => {
     return reply(502, "Không thể xác nhận kết quả xuất. Kiểm tra bảng Google Sheets trước khi thử lại.");
   }
 });
+
