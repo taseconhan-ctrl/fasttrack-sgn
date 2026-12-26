@@ -2,7 +2,7 @@ import { GoogleAuth } from "npm:google-auth-library@9.15.1";
 
 const spreadsheet = "1eTcU6ydpv2KWLqW7tQTlEZ6_WyGPjfmTcWxJjsWwQJE";
 const api = "https://sheets.googleapis.com/v4/spreadsheets/" + spreadsheet;
-const columns = ["Agency", "Ống/Bãi", "ETA", "Flight", "Họ tên khách", "Loại dịch vụ", "Giờ", "Order", "NV phụ trách"];
+const columns = ["Agency", "Ống/Bãi", "ETA", "Flight", "Họ tên khách", "Loại dịch vụ", "Giờ", "Order", "NV phụ trách", "Liên hệ"];
 function shortStaff(value: string) {
   const name=value.trim().replace(/^SGN\s*[-–:]\s*/i,"").replace(/\s*\+?\d[\d\s.-]{7,}$/,"").trim();
   const key=name.normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/đ/gi,"d").toLowerCase().replace(/[^a-z]/g,"");
@@ -20,6 +20,43 @@ function color(value: string) {
   return {red, green, blue};
 }
 
+// Restrict native hyperlinks to the existing operational services.
+function safeSheetLink(value: unknown, kind: string): string | null {
+  if (typeof value !== "string" || value.length > 24000 || /[\u0000-\u001f\u007f]/.test(value)) return null;
+  try {
+    const u=new URL(value);
+    if(u.protocol!=="https:"||u.port||u.username||u.password||u.hash)return null;
+    if(kind==="order"&&u.hostname==="fasttrack.tasecomedia.vn"&&
+       /^\/staff\/booking\/[a-z0-9/_.?=-]+$/i.test(u.pathname+u.search)&&!value.includes(".."))return u.href;
+    if(kind==="wa"&&u.hostname==="wa.me"&&/^\/[1-9]\d{7,14}$/.test(u.pathname)&&u.searchParams.get("text")&&
+       [...u.searchParams.keys()].every(k=>k==="text"))return u.href;
+    if(kind==="mail"&&u.hostname==="mail.google.com"&&u.pathname==="/mail/"&&u.searchParams.get("view")==="cm"&&
+       /^[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}$/i.test(u.searchParams.get("to")||"")&&
+       u.searchParams.get("su")&&u.searchParams.get("body")&&
+       [...u.searchParams.keys()].every(k=>["view","fs","to","su","body"].includes(k)))return u.href;
+    if(kind==="zalo"&&u.hostname==="zalo.me"&&/^\/\d{8,15}$/.test(u.pathname)&&!u.search)return u.href;
+  } catch {}
+  return null;
+}
+function sheetContactCell(row: {contacts?:unknown;zaloNote?:unknown}) {
+  const labels: Record<string,string>={wa:"WhatsApp",mail:"Gmail",zalo:"Zalo"};
+  const seen=new Set<string>();
+  let text="";
+  const runs: {startIndex:number;format:Record<string,unknown>}[]=[];
+  if(Array.isArray(row.contacts))for(const c of row.contacts.slice(0,3)){
+    if(!c||!Object.hasOwn(labels,c.kind)||seen.has(c.kind))continue;
+    const uri=safeSheetLink(c.url,c.kind);
+    if(!uri)continue;
+    seen.add(c.kind);
+    if(text){runs.push({startIndex:text.length,format:{}});text+=" · ";}
+    runs.push({startIndex:text.length,format:{link:{uri}}});
+    text+=(c.sent===true?"✓ ":"")+labels[c.kind];
+  }
+  const note=seen.has("zalo")&&typeof row.zaloNote==="string"&&row.zaloNote.trim()
+    ?"Zalo: sao chép lời chào dưới đây và dán vào chat.\n\n"+row.zaloNote.slice(0,12000):"";
+  return {text:text||"—",runs,note};
+}
+
 Deno.serve(async req => {
   if (req.method === "OPTIONS") return new Response(null, {headers: cors});
   if (req.method !== "POST") return reply(405, "Chỉ hỗ trợ POST.");
@@ -34,7 +71,7 @@ Deno.serve(async req => {
     const {date, rows, direction = "arrival"} = await req.json();
     if (!["arrival","departure","all"].includes(direction) || typeof date !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(date) ||
         !Array.isArray(rows) || !rows.length || rows.length > 10000 ||
-        !rows.every(row => Array.isArray(row?.values) && row.values.length === columns.length &&
+        !rows.every(row => Array.isArray(row?.values) && row.values.length === 9 &&
           row.values.every((v: unknown) => typeof v === "string" && v.length <= 50000) &&
           [row.bg, row.fg].every(c => typeof c === "string" && /^#[\da-f]{6}$/i.test(c)))) {
       return reply(400, "Dữ liệu xuất hoặc ngày đã chọn không hợp lệ.");
@@ -70,22 +107,27 @@ Deno.serve(async req => {
       return null;
     }
     const data = [{values: columns, bg: "#ffffff", warning: ""}, ...rows.map(r=>({
-      ...r, values:[...r.values.slice(0,5),r.values[6],r.values[5],r.values[7],shortStaff(r.values[8])],
+      ...r, values:[...r.values.slice(0,5),r.values[6],r.values[5],r.values[7],shortStaff(r.values[8]),sheetContactCell(r).text],
       warning: typeof r.warning === "string" ? r.warning.slice(0,500) : ""
-    }))].map((row, i) => ({
-      values: row.values.map((text: string, j: number) => ({
+    }))].map((row, i) => {
+      const orderUrl=i>0?safeSheetLink(row.orderUrl,"order"):null;
+      const contact=i>0?sheetContactCell(row):null;
+      return {values: row.values.map((text: string, j: number) => ({
         userEnteredValue: {stringValue: text},
         ...(i > 0 && row.warning && (j === 3 || j === 6) ? {note: row.warning} : {}),
+        ...(j===9&&contact?.note?{note:contact.note}:{}),
+        ...(j===9&&contact?.runs.length?{textFormatRuns:contact.runs}:{}),
         userEnteredFormat: {
           backgroundColorStyle: i > 0 && sheetFill(row) ? {rgbColor:color(sheetFill(row)!)} : {themeColor:"BACKGROUND"},
-          textFormat: {bold: i === 0}, wrapStrategy: "CLIP", verticalAlignment: "MIDDLE"
+          textFormat: {bold: i === 0,...(j===7&&orderUrl&&text?{link:{uri:orderUrl}}:{})},
+          wrapStrategy: "CLIP", verticalAlignment: "MIDDLE"
         },
-      })),
-    }));
+      }))};
+    });
     const requests = [
       {addSheet: {properties: {sheetId, title, gridProperties: {rowCount: Math.max(1000, data.length), columnCount: columns.length, frozenRowCount: 1}}}},
-      {updateCells: {start: {sheetId, rowIndex: 0, columnIndex: 0}, rows: data, fields: "userEnteredValue,userEnteredFormat,note"}},
-      ...[85,80,53,75,258,85,65,63,112].map((pixelSize,i)=>({updateDimensionProperties:{range:{sheetId,dimension:"COLUMNS",startIndex:i,endIndex:i+1},properties:{pixelSize},fields:"pixelSize"}})),
+      {updateCells: {start: {sheetId, rowIndex: 0, columnIndex: 0}, rows: data, fields: "userEnteredValue,userEnteredFormat,note,textFormatRuns"}},
+      ...[85,80,53,75,258,85,65,85,112,230].map((pixelSize,i)=>({updateDimensionProperties:{range:{sheetId,dimension:"COLUMNS",startIndex:i,endIndex:i+1},properties:{pixelSize},fields:"pixelSize"}})),
       {updateDimensionProperties:{range:{sheetId,dimension:"ROWS",startIndex:0,endIndex:data.length},properties:{pixelSize:21},fields:"pixelSize"}},
     ];
     const saved = await fetch(api + ":batchUpdate", {method: "POST", headers, body: JSON.stringify({requests})});
