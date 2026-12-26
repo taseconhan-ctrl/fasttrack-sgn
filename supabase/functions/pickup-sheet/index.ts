@@ -52,14 +52,21 @@ Deno.serve(async req => {
     const conflict = () => reply(409, "Tab " + title + " đã tồn tại. Dữ liệu cũ được giữ nguyên.");
     if (await existing()) return conflict();
     const sheetId = crypto.getRandomValues(new Uint32Array(1))[0] >>> 1;
-    // Do not force a text color: Google Sheets can adapt its default text to light/dark mode.
-    // Only accept the stable application palette; ignore legacy browser-computed shades.
-    const allowed = new Set(["#f5c2df","#c0ebce","#dceaff","#eae1f9","#e5e6f7","#ffedb6"]);
-    function safeFill(row: {bg:string,values:string[]}) {
-      if (allowed.has(row.bg.toLowerCase())) return row.bg;
-      const agency=row.values[0].normalize("NFD").replace(/[\u0300-\u036f]/g,"").toUpperCase();
-      if (/LINKCARE|URBOX|VIETTEL|THRYVE|P[. _-]*QUANG/.test(agency)) return "#f5c2df";
-      if (/FULL|VIP|BUSINESS/i.test(row.values[5])) return "#c0ebce";
+    // Agency colors sampled from the 26/12/2026 operational Sheet.
+    // Determine the fill from the actual exported values, never the browser's theme.
+    function colorKey(value: string) {
+      return value.normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/đ/gi,"d")
+        .toUpperCase().trim().replace(/\s+/g," ");
+    }
+    function sheetFill(row: {values:string[]}) {
+      const agency=colorKey(row.values[0]), service=colorKey(row.values[5]);
+      if (/^FOCUS\b.*\b(?:MS\.?\s*)?LAN\b/.test(agency)) return "#3d85c6";
+      if (/^FOCUS\b.*\b(?:MS\.?\s*)?HUE\b/.test(agency)) return "#674ea7";
+      if (/^FOCUS\b/.test(agency)) return "#a64d79";
+      if (/\bLINK\s*CARE\b/.test(agency)) return "#4a86e8";
+      if (/\b(?:URBOX|TO QUA|TO HOA)\b/.test(agency)) return "#e69138";
+      if (/\bSHINHAN\s*LIFE\b/.test(agency)) return "#bf9000";
+      if (/\b(?:FULL|VIP|BUSINESS)\b|THUONG\s*GIA/.test(service)) return "#6aa84f";
       return null;
     }
     const data = [{values: columns, bg: "#ffffff", warning: ""}, ...rows.map(r=>({
@@ -70,7 +77,7 @@ Deno.serve(async req => {
         userEnteredValue: {stringValue: text},
         ...(i > 0 && row.warning && (j === 3 || j === 6) ? {note: row.warning} : {}),
         userEnteredFormat: {
-          ...(i > 0 && safeFill(row) ? {backgroundColorStyle:{rgbColor:color(safeFill(row)!)}} : {}),
+          backgroundColorStyle: i > 0 && sheetFill(row) ? {rgbColor:color(sheetFill(row)!)} : {themeColor:"BACKGROUND"},
           textFormat: {bold: i === 0}, wrapStrategy: "CLIP", verticalAlignment: "MIDDLE"
         },
       })),
