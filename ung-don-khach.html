@@ -1858,13 +1858,61 @@ if (shiftView) pickupMainTab(true, new URLSearchParams(location.search).get("vie
 else if (requestedTab === "setup" || requestedTab === "extra") pickupMainTab(false);
 if (requestedTab === "extra") $("pickupExtraPanel").querySelector("details").open = true;
 const extraForm=$("pickupExtraForm");extraForm.elements.service_date.value=$("dateFilter").value||dateToday();extraForm.addEventListener("submit",async e=>{e.preventDefault();const btn=$("pickupExtraSave"),msg=$("pickupExtraResult");const b=Object.fromEntries(new FormData(extraForm));for(const k of Object.keys(b))b[k]=String(b[k]).trim();b.flight=b.flight.toUpperCase().replace(/\s+/g,"");b.order_id=b.order_id.toUpperCase();if((b.order_id&&!/^[A-Z0-9]{6,12}$/.test(b.order_id))||!/^[A-Z0-9]{2}\d{1,5}[A-Z]?$/.test(b.flight)||!b.guest_name||!b.agency){msg.textContent="Kiểm tra mã order, chuyến bay, Agency và tên khách.";return}if(bookings.some(x=>x.service_date===b.service_date&&(b.order_id?String(x.order_id||"").trim().toUpperCase()===b.order_id:String(x.flight||"").replace(/\s+/g,"").toUpperCase()===b.flight&&String(x.guest_name||"").trim().toLowerCase()===b.guest_name.toLowerCase()))){msg.textContent="Booking đã tồn tại trong danh sách.";return}for(const k of ["parking_gate","estimated_arrival_time","responsible_staff"])if(!b[k])delete b[k];btn.disabled=true;try{const d=await call("source_sync",{bookings:[b],extra_booking:true});if(Number(d.created)>0){msg.textContent="Đã thêm booking "+(b.order_id||b.flight);extraForm.reset();extraForm.elements.service_date.value=$("dateFilter").value||dateToday();}else{msg.textContent="Không có booking mới được thêm. Kiểm tra booking trùng hoặc xung đột."}await load()}catch(err){msg.textContent=err.message||"Không lưu được booking"}finally{btn.disabled=false}});async function pickupCopyExport(){const rows=pickupSort(filtered().filter(passesColumnFilters));const clean=v=>{let x=String(v??"").replace(/[\t\r\n]+/g," ");return /^[=+\-@]/.test(x)?"'"+x:x};const data=[["Agency","Ống/Bãi","ETA","Flight","Họ tên khách","Loại dịch vụ","Giờ","Order","NV phụ trách"],...rows.map(b=>{const v=pickupExportValues(b);return [...v.slice(0,5),v[6],v[5],...v.slice(7)]})].map(r=>r.map(clean).join("\t")).join("\n");try{await navigator.clipboard.writeText(data);alert("Đã sao chép "+rows.length+" booking. Dán vào Google Sheets hoặc Excel.")}catch(e){const t=document.createElement("textarea");t.value=data;t.style.cssText="position:fixed;inset:10%;width:80%;height:70%;z-index:2147483647;background:white;color:black";document.body.append(t);t.focus();t.select();if(document.execCommand("copy")){t.remove();alert("Đã sao chép "+rows.length+" booking.")}else{t.addEventListener("blur",()=>t.remove(),{once:true});alert("Hãy sao chép nội dung đã chọn để dán vào Sheet.")}}}
+// Export only links from the authenticated, matching Taseco contact record.
+function pickupExportLinks(b,c){
+ const out={orderUrl:"",contacts:[]};
+ if(!sameContact(b,c))return out;
+ if(/^\/staff\/booking\/[a-z0-9/_.?=-]+$/i.test(c.path||"")&&!c.path.includes("..")){
+  out.orderUrl="https://fasttrack.tasecomedia.vn"+c.path;
+ }
+ if(skipDomesticArrival(b))return out;
+ // Shared Sheet drafts are from the team, not from the person who exported.
+ const sender={username:"hotline",full_name:"Fast Track Team SGN"};
+ const add=(kind,url)=>{if(url)out.contacts.push({kind,url,sent:c.marks?.[kind]==="sent"})};
+ for(const kind of ["wa","mail"]){
+  try{add(kind,pickupCompose(b,c,kind,sender))}catch{}
+ }
+ const number=c.zalo||(/^84[35789]\d{8}$/.test(c.phone)||importantAgency(b)?c.phone:"");
+ if(/^[1-9]\d{7,14}$/.test(number||"")){
+  add("zalo","https://zalo.me/"+number.replace(/^84(?=[35789]\d{8}$)/,"0"));
+  try{const draft=pickupCompose(b,c,"copy",sender);out.zaloNote=draft.vi||draft.en||""}catch{}
+ }
+ return out;
+}
+async function pickupExportContactRecords(list){
+ // The index returns paths and contact availability, not phone/email values.
+ // Reuse the authorized single-booking lookup for actual destinations.
+ const ids=[...new Set(list.map(b=>String(b.id)).filter(id=>/^[a-f0-9-]{36}$/i.test(id)))];
+ const records=new Map(), pending=[];
+ for(let i=0;i<ids.length;i+=200){
+  const items=await pickupContactRequest({action:"index",ids:ids.slice(i,i+200)});
+  for(const c of items){
+   records.set(c.id,{...c,phone:"",email:"",zalo:""});
+   if(c.phone||c.email||c.zalo)pending.push(c.id);
+  }
+ }
+ const errors=new Set();
+ let next=0;
+ await Promise.all(Array.from({length:Math.min(8,pending.length)},async()=>{
+  while(next<pending.length){
+   const id=pending[next++];
+   try{
+    const [c]=await pickupContactRequest({action:"lookup",id});
+    if(c&&c.id===id)records.set(id,c);
+    else records.delete(id);
+   }catch{errors.add(id)}
+  }
+ }));
+ return {records,failed:errors.size};
+}
 let pickupExporting = false;
 async function pickupExportSheet(event) {
   if (pickupExporting) return;
   const date = $("dateFilter").value;
   if (!date) return alert("Chọn ngày cần xuất Sheet.");
-  const list = pickupSort(filtered().filter(passesColumnFilters));
+  const list = pickupSort(filtered().filter(passesColumnFilters)).map(b=>({...b}));
   if (!list.length) return alert("Ngày đã chọn chưa có booking để xuất.");
+  const direction=pickupDirection;
   const warnings=pickupFlightWarnings(bookings);
   const rows=list.map(b=>({
     values:pickupExportValues(b).map(v=>String(v??"").replace(/[\t\r\n]+/g," ")),
@@ -1874,13 +1922,21 @@ async function pickupExportSheet(event) {
   const button = event.currentTarget;
   pickupExporting = true;
   button.disabled = true;
+  const oldLabel=button.innerHTML;
+  button.textContent="Đang tạo liên kết…";
   try {
+    let links;
+    try{links=await pickupExportContactRecords(list)}
+    catch{if(!confirm("Không tải được liên kết booking và liên hệ. Vẫn xuất danh sách không có link?"))return;links={records:new Map(),failed:0}}
+    if(links.failed&&!confirm("Có "+links.failed+" đơn chưa tải được liên hệ. Vẫn xuất các liên kết đã xác minh?"))return;
+    list.forEach((b,i)=>Object.assign(rows[i],pickupExportLinks(b,links.records.get(String(b.id)))));
+    button.textContent="Đang xuất Sheet…";
     const res = await fetch(URL + "/functions/v1/pickup-sheet", {
       method: "POST", headers: {"Content-Type": "application/json", apikey: KEY, Authorization: "Bearer " + token},
-      body: JSON.stringify({date, rows, direction:pickupDirection})
+      body: JSON.stringify({date, rows, direction})
     });
     const result = await res.json();
-    if (res.status === 503 && confirm(result.message + "\nSao chép danh sách như trước?")) {
+    if (res.status === 503 && confirm(result.message + "\nSao chép danh sách dạng văn bản (không có liên kết)?")) {
       await pickupCopyExport();
       return;
     }
@@ -1889,6 +1945,7 @@ async function pickupExportSheet(event) {
     alert("Không thể xác nhận kết quả xuất. Kiểm tra bảng Google Sheets trước khi thử lại.");
   } finally {
     pickupExporting = false;
+    button.innerHTML=oldLabel;
     button.disabled = false;
   }
 }
