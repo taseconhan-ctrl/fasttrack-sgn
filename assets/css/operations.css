@@ -1,0 +1,97 @@
+/* Interaction and density variants for SGN Operations. */
+@layer operations {
+@media screen {
+:root[data-sgn-ui]{--ops-mono:"IBM Plex Mono",Consolas,monospace;--ops-pad:9px;--ops-gap:16px;--ops-hit:36px}
+:root[data-density=compact]{--ops-pad:5px;--ops-gap:12px;--ops-hit:32px}
+:root[data-density=comfortable]{--ops-pad:13px;--ops-gap:20px;--ops-hit:42px}
+
+html[data-density] :is(.ft-content,main) section.panel{padding:var(--ops-gap)!important}
+html[data-density] :is(.controls,.toolbar,.actions) button{min-height:var(--ops-hit)!important}
+.ops-nav button{background:var(--sgn-surface);color:var(--sgn-ink);border:1px solid var(--sgn-line);border-radius:8px;min-height:var(--ops-hit);cursor:pointer}
+.ops-nav button[aria-pressed=true]{background:var(--sgn-soft);color:var(--sgn-ink);border-color:var(--sgn-ink)}
+.ops-settings{display:grid;gap:6px;font:500 14px system-ui;color:var(--sgn-ink);padding:8px}
+.ops-settings select{padding:6px;width:100%}
+.ops-nav{display:flex;flex-wrap:wrap;gap:6px;padding:6px;margin:10px 0}
+.ops-nav button{padding:6px 12px;font:600 14px system-ui}
+.ops-away{display:none!important}
+.tablewrap,.scroll,.deskWrap{max-width:100%;overflow:auto;overscroll-behavior-inline:contain}
+table{font-variant-numeric:tabular-nums}
+:is(.tablewrap,.scroll,.deskWrap,.table-scale) table thead th{background:var(--sgn-soft)!important;color:var(--sgn-ink)!important;border-color:var(--sgn-line)!important;font-size:13px!important;font-weight:650!important}
+:is(.tablewrap,.scroll,.deskWrap) td{padding-block:var(--ops-pad)!important;border-color:var(--sgn-line)!important}
+:is(.tablewrap,.scroll,.deskWrap) tbody tr:hover td{box-shadow:inset 0 0 0 100vmax #438df50a}
+:is(.desk td:nth-child(-n+2),td[data-label="Flight"],td[data-label="Giờ"],td[data-label="ETA"],.sgn-order-link,#pickupServerClock,#lastPull),td:is([data-label="Giờ"],[data-label="Flight"]) input{font:600 14px var(--ops-mono)!important;font-variant-numeric:tabular-nums!important}
+[data-health=error]{color:#b62534!important;text-decoration:underline dotted}
+.sgnDark [data-health=error]{color:#ffadb6!important}
+#schedule tr>:first-child{position:sticky!important;left:0!important;z-index:2;background:var(--sgn-surface)!important;color:var(--sgn-ink)!important}
+#schedule thead tr>:first-child{z-index:5!important}
+#schedule .ops-weekend{box-shadow:inset 0 -3px #c48118}
+#schedule .ops-today{outline:2px solid var(--sgn-arrival);outline-offset:-2px}
+#result td:has(>input[type=number]),#result td.ops-number{text-align:right!important}
+#status:not(:empty),#msg:not(:empty),#loginMessage:not(:empty){line-height:1.5;overflow-wrap:anywhere}
+#staffAuthPanel,#loginRequired{max-width:440px!important;margin-inline:auto!important}
+#staffAuthPanel input,#loginForm input{font-size:16px!important}
+#staffAuthPanel button,#loginBtn{min-height:44px!important}
+@media(min-width:901px){
+:is(.tablewrap,.scroll,.deskWrap){max-height:72vh}
+:is(.tablewrap,.scroll,.deskWrap,.table-scale) thead th{position:sticky!important;top:0!important;z-index:3}
+.deskWrap .desk tbody td:first-child{position:sticky;left:0;background:var(--sgn-surface);color:var(--sgn-ink);z-index:1}
+.deskWrap .desk thead th:first-child{left:0;z-index:4}
+.worktable tbody td{padding-block:var(--ops-pad)!important}
+}
+@media(min-width:1150px){
+#bookingMain:has(>#results:not(:empty)):not(:has(>#savedReviewArchive:not([hidden]))){display:grid!important;grid-template-columns:minmax(320px,35%) minmax(0,1fr);gap:var(--ops-gap);align-items:start}
+#bookingMain>*{grid-column:1/-1;min-width:0}
+#bookingMain:has(>#results:not(:empty))>section.panel:nth-of-type(-n+3){grid-column:1}
+#bookingMain>#results:not(:empty){grid-column:2;grid-row:2/span 2;max-height:75vh;overflow:auto}
+html[data-page=goi-y-phan-hoi] #aiMain:has(#results:not([hidden])),html[data-page=phieu-tang-ca] #app:not([hidden]):has(#results:not([hidden])){display:grid;grid-template-columns:minmax(0,2fr) minmax(0,3fr);gap:16px;align-items:start}
+#aiMain>.ai-header{grid-column:1/-1}
+html[data-page=phieu-tang-ca] #results{grid-column:2;grid-row:1/span 2}
+}
+@media(max-width:900px){
+:root[data-density]{--ops-hit:44px}
+.ft-content,section.panel,.controls>*,.toolbar>*,.grid>*{min-width:0!important;max-width:100%!important;box-sizing:border-box}
+.controls,.actions,.ops-nav{flex-wrap:wrap!important;gap:8px!important}
+:is(.controls,.actions,.toolbar,.tabs,.ops-nav,.field,form,.ops-settings) :is(button,select,input:not([type=checkbox],[type=radio],[type=hidden],[type=range])),#ftMenuToggle,.ft-nav-link{min-height:44px!important}
+:is(.field,.controls,.grid,form) :is(input,textarea,select){font-size:16px!important}
+#cards :is(.sgn-contact,.sgn-copy){display:flex!important;flex-wrap:wrap!important;gap:4px!important}
+#cards :is(.sgn-contact,.sgn-copy) button,#cards .sgn-order-link{min-height:44px!important;min-width:44px!important;flex-shrink:0!important}
+#cards td[data-label="Họ tên khách"]{overflow-wrap:anywhere!important;line-height:1.45!important}
+#cards td[data-label="Giờ"] input{color:var(--sgn-arrival)!important}
+dialog{max-width:calc(100vw - 24px)!important;max-height:90dvh!important;overflow:auto}
+}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{transition-duration:0s!important;animation-duration:.01ms!important;animation-iteration-count:1!important;scroll-behavior:auto!important}}
+}
+}
+@layer operations {
+@media screen {
+#schedule select[data-shift]:not([data-shift=""]){background:var(--shift-bg,#e8eef6)!important;color:#10243e!important;font-weight:650!important}
+[data-shift=A0]{--shift-bg:#daf2ff}[data-shift=A]{--shift-bg:#bad8ff}[data-shift=A1]{--shift-bg:#b9f1e8}[data-shift=HC]{--shift-bg:#dae6ee}[data-shift=B0]{--shift-bg:#ffedaa}[data-shift=B]{--shift-bg:#ffd3aa}[data-shift=C]{--shift-bg:#dfcdff}[data-shift=OFF]{--shift-bg:#e1e4e8}[data-shift=P]{--shift-bg:#ffd9eb}
+#schedule select{min-width:56px!important}
+html[data-page=soan-booking-tu-do] .workspace-switcher:before{content:"Soạn tự do";font-weight:650;color:var(--sgn-arrival);align-self:center}
+html[data-page=fasttrack-ai-agent] section,html[data-page=bao-cao] #panel,html[data-page=bootstrap-managers] #setupForm{border-radius:12px;line-height:1.5}
+#result .scroll,.preview{overflow:auto;max-width:100%}
+#issues{max-height:40vh;overflow:auto}
+#issues li{padding-block:6px;border-bottom:1px solid var(--sgn-line)}
+}
+}
+@layer operations {
+@media screen {
+
+#workspace+.menu a,.menu>a[href$=".html"]{border-radius:10px!important}
+#workspace+.menu a:hover,.menu>a[href$=".html"]:focus-visible{border-color:var(--sgn-arrival)!important}
+#topbar~main .tools{flex-wrap:wrap;gap:8px}
+
+#book,#report,#catalog{min-width:0;max-width:100%;overflow:auto}
+#english,#vietnamese{overflow-wrap:anywhere;line-height:1.6;border-inline-start:3px solid var(--sgn-arrival);padding-inline-start:12px}
+#vietnamese{border-inline-start-color:#087a55}
+#staffAuthMessage,#photoStatus,#status{overflow-wrap:anywhere}
+.sgnDark .ft-topbar,.sgnDark .ft-nav-link,.sgnDark .ops-settings,.sgnDark #sgnPrefs summary{color:var(--sgn-ink)!important}
+.sgnDark .panel :is(input,select,textarea):not([data-shift]){background-color:var(--sgn-surface)!important;color:var(--sgn-ink)!important}
+@media(max-width:900px){
+#topbar button,.tools button,#register button,#setupForm button,#manualMode button,#importMode button{min-height:44px!important}
+#days .day-head{flex-wrap:wrap;gap:8px}
+}
+}
+}
+
+@media(max-width:1050px){html[data-sgn-ui=preview] .workspace{grid-template-columns:minmax(0,1fr)}html[data-sgn-ui=preview] :is(.workspace>*,.search,.search input){min-width:0}html[data-sgn-ui=preview] .panel-head{flex-wrap:wrap}}
