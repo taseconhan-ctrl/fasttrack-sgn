@@ -1,0 +1,22 @@
+@layer sgn-operations {
+html[data-sgn-ui] :is(.panel,.workspace-choice,.day,.cBox){border-radius:var(--sgn-radius)!important;border-color:var(--sgn-line)!important;box-shadow:none!important}
+html[data-sgn-ui] :is(.panel,.day,.cBox){background:var(--sgn-surface)!important;color:var(--sgn-ink)!important}
+html[data-sgn-ui] .panel h2{color:var(--sgn-ink)!important;font-size:16px!important;font-weight:700!important;line-height:1.4!important}
+html[data-sgn-ui] :is(.panel,.workspace-choice,.ft-content) :is(.hint,.muted,.tip,.sub){color:var(--sgn-muted)!important}
+html[data-sgn-ui] :is(input:not([type=checkbox],[type=radio],[type=range],[type=hidden]),select,textarea){border-color:var(--sgn-line)!important;border-radius:6px!important}
+html[data-sgn-ui] :is(input:not([type=checkbox],[type=radio],[type=range],[type=hidden]),select,textarea):focus{border-color:var(--sgn-focus)!important}
+html[data-sgn-ui] :is(button,.btn,.linkbtn){border-radius:6px!important;box-shadow:none!important;text-shadow:none!important;background-image:none!important;font-weight:650!important}
+html[data-sgn-ui] :is(button,.btn):disabled{cursor:not-allowed!important;opacity:.55!important}
+html[data-sgn-ui] :is(button.primary,.btn.primary,button.blue,#run,#import,#staffPinSubmit,#staffPinChangeSubmit,#auto,#copyAll,#copyArrival,#copyDeparture){background:var(--sgn-accent)!important;border-color:var(--sgn-accent)!important;color:#fff!important}
+html[data-sgn-ui] :is(button.primary,.btn.primary,button.blue,#run,#import,#staffPinSubmit,#staffPinChangeSubmit,#auto,#copyAll,#copyArrival,#copyDeparture):hover:not(:disabled){background:var(--sgn-accent-hover)!important}
+html[data-sgn-ui=reply] .btn:not(.secondary),html[data-sgn-ui=reports] .btn:not(.secondary){background:var(--sgn-accent)!important;color:white!important}
+html[data-sgn-ui] :is(button.secondary,.btn.secondary,.linkbtn.secondary,button.subtle){background:var(--sgn-soft)!important;color:var(--sgn-ink)!important;border-color:var(--sgn-line)!important}
+html[data-sgn-ui] :is(button.danger,.btn.danger){color:var(--sgn-danger)!important;border-color:currentColor!important;background:var(--sgn-surface)!important}
+html[data-sgn-ui] :is(.tablewrap,.table-wrap,.scroll,.deskWrap,.preview){max-width:100%!important;min-width:0;overflow-x:auto!important;overscroll-behavior-x:contain}
+html[data-sgn-ui]:not([data-sgn-ui=qfb]) table{font-variant-numeric:tabular-nums!important}
+html[data-sgn-ui]:not([data-sgn-ui=qfb]) table thead th{background:var(--sgn-soft)!important;color:var(--sgn-ink)!important;border-color:var(--sgn-line)!important;font-size:12px!important;text-transform:none!important;letter-spacing:0!important;line-height:1.35!important}
+html[data-sgn-ui] table td{line-height:1.35!important}
+html[data-sgn-ui] dialog{background:var(--sgn-surface)!important;color:var(--sgn-ink)!important;border-color:var(--sgn-line)!important;border-radius:var(--sgn-radius)!important;max-width:calc(100vw - 24px)!important}
+html[data-sgn-ui] dialog::backdrop{background:#10253b85!important}
+html[data-sgn-ui] :is(.ft-content,main) :is(.controls,.toolbar,.actions,.row,.grid,.fields)>*{min-width:0}
+}

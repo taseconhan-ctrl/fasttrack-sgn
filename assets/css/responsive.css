@@ -1,0 +1,51 @@
+@layer sgn-operations {
+@media(min-width:901px){
+ html[data-sgn-ui=reply] #aiMain,html[data-sgn-ui=reports] #aiMain{max-width:1160px!important}
+ html[data-sgn-ui=reply] #aiMain:has(#results:not([hidden])){display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;align-items:start}
+ html[data-sgn-ui=reply] #aiMain>.ai-header{grid-column:1/-1}
+ html[data-sgn-ui=reply] #aiMain>.panel{margin:0!important}
+}
+@media(min-width:1200px){
+ html[data-sgn-ui=booking] #bookingMain:has(#results:not(:empty):not([hidden])){
+  display:grid!important;grid-template-columns:minmax(300px,.8fr) minmax(0,1.2fr);gap:12px;align-items:start
+ }
+ html[data-sgn-ui=booking] #bookingMain:has(#results:not(:empty):not([hidden]))>:is(.workspace-switcher,.panel:not(:has(#raw)),#skippedBookings,#reviews,#summary){grid-column:1/-1}
+ html[data-sgn-ui=booking] #bookingMain:has(#results:not(:empty):not([hidden]))>.panel:has(#raw){grid-column:1;grid-row:3;min-width:0}
+ html[data-sgn-ui=booking] #bookingMain:has(#results:not(:empty):not([hidden]))>#results{grid-column:2;grid-row:3;min-width:0}
+}
+@media(max-width:1050px){
+ html[data-sgn-ui=preview] .workspace{grid-template-columns:minmax(0,1fr)!important}
+ html[data-sgn-ui=preview] :is(.main,.content,.workspace,.panel,.table-wrap){min-width:0!important;max-width:100%!important}
+}
+@media(max-width:760px){
+ html[data-sgn-ui=preview] :is(.topbar,.search,.search input){min-width:0!important;max-width:100%!important}
+ html[data-sgn-ui=preview] .search{flex:1 1 0!important}
+ html[data-sgn-ui=preview] .account{flex:0 0 auto!important}
+ :root[data-sgn-ui]{--sgn-padding:12px;--sgn-header:52px}
+ html[data-sgn-ui] .ft-topbar{padding-inline:10px!important;gap:8px!important}
+ html[data-sgn-ui] .ft-top-context b{font-size:16px!important}
+ html[data-sgn-ui] :is(.ft-menu-toggle,.ft-sidebar .ft-nav-link,.ft-sidebar .ft-operations-toggle){min-height:44px!important}
+ html[data-sgn-ui] :is(.ft-content,main)>:is(.panel,.workspace-switcher){max-width:100%!important}
+ html[data-sgn-ui] :is(.controls,.toolbar,.actions,.row,.grid,.fields) :is(input:not([type=checkbox],[type=radio],[type=range]),select,textarea){max-width:100%!important;min-width:0!important}
+ html[data-sgn-ui] :is(input:not([type=checkbox],[type=radio],[type=range],[type=hidden]),select,textarea){font-size:16px!important}
+ html[data-sgn-ui] :is(input[type=date],input[type=time]){min-width:0!important;max-width:100%!important;box-sizing:border-box!important}
+ html[data-sgn-ui] :is(.controls,.toolbar,.actions,.tabs,.row,.pickup-main-tabs) :is(button,.btn,.linkbtn){min-height:44px!important;max-width:100%!important}
+ html[data-sgn-ui] :is(.controls,.toolbar,.actions,.row) :is(input:not([type=checkbox],[type=radio],[type=range]),select){min-height:44px!important}
+ html[data-sgn-ui] table :is(button,.btn,.linkbtn,input,select){font-size:12px!important}
+ html[data-sgn-ui] table :is(button,.btn,.linkbtn){min-height:32px!important}
+ html[data-sgn-ui=booking] .workspace-choice{min-height:44px!important;padding:8px!important}
+ html[data-sgn-ui=booking] .workspace-choice .workspace-copy small,html[data-sgn-ui=booking] .workspace-choice .workspace-arrow{display:none!important}
+ html[data-sgn-ui=booking] #raw{min-height:136px!important}
+ html[data-sgn-ui=booking] #bookingMain .booking-copy-actions{gap:6px!important}
+ html[data-sgn-ui=pickup] #app :is(#jobDrawer,#pickupListTab,#pickupSetupTab,#refresh){min-height:44px!important}
+ html[data-sgn-ui=pickup] #app :is(.worktable,.desk) :is(td,th){font-size:12px!important}
+ html[data-sgn-ui=lists] #dkImport .panel{padding:10px!important}
+ html[data-sgn-ui=lists] #dkImport .controls{gap:8px!important}
+ html[data-sgn-ui=weekly] main{padding-inline:12px!important}
+ html[data-sgn-ui=agent] main{padding:12px!important}
+ html[data-sgn-ui=bootstrap] body{padding:12px!important}
+ html[data-sgn-ui=bootstrap] main{padding:16px!important}
+ html[data-sgn-ui=qfb] .winter{padding:14px!important}
+ html[data-sgn-ui=qfb] .winter h1{font-size:21px!important}
+}
+}

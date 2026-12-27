@@ -1,0 +1,40 @@
+@layer sgn-operations {
+/* Shared workspaces: compact navigation, not a second dashboard. Existing hrefs and active states stay intact. */
+html[data-sgn-ui=home] #staffAuthPanel{background:var(--sgn-surface)!important;color:var(--sgn-ink)!important;border:1px solid var(--sgn-line)!important;border-top:4px solid var(--sgn-navy)!important;border-radius:10px!important;box-shadow:none!important}
+html[data-sgn-ui=home] #staffAuthPanel :is(h1,h2,h3,label,#staffSignedInText){color:var(--sgn-ink)!important}
+html[data-sgn-ui=home] #staffAuthPanel input:not([type=checkbox]){background:var(--sgn-surface)!important;color:var(--sgn-ink)!important}
+html[data-sgn-ui=home] #staffAuthPanel #staffPinChangePanel{background:var(--sgn-surface)!important;border-color:var(--sgn-line)!important}
+html[data-sgn-ui=home] :is(.home-hero,#workspace){background:var(--sgn-surface)!important;color:var(--sgn-ink)!important;border-color:var(--sgn-line)!important;box-shadow:none!important}
+html[data-sgn-ui=home] :is(.home-hero,#workspace) :is(h2,p){color:var(--sgn-ink)!important}
+html[data-sgn-ui=booking] .workspace-switcher{gap:8px!important;margin-bottom:12px!important}
+html[data-sgn-ui=booking] .workspace-choice{background:var(--sgn-surface)!important;color:var(--sgn-ink)!important;border:1px solid var(--sgn-line)!important;padding:10px 12px!important;min-height:48px!important}
+html[data-sgn-ui=booking] .workspace-choice[aria-current=page]{background:var(--sgn-soft)!important;border-color:var(--sgn-accent)!important}
+html[data-sgn-ui=booking] .workspace-choice .workspace-copy strong{color:var(--sgn-ink)!important;font-size:13px!important;text-transform:none!important;letter-spacing:0!important}
+html[data-sgn-ui=booking] .workspace-choice .workspace-copy small{color:var(--sgn-muted)!important;font-size:12px!important;line-height:1.3!important}
+html[data-sgn-ui=booking] #raw{min-height:166px!important;line-height:1.5!important}
+html[data-sgn-ui=booking] #bookingMain :is(#summary,#savedReviewArchive){border-color:var(--sgn-line)!important}
+html[data-sgn-ui=booking] #bookingMain table td{font-size:13px!important}
+html[data-sgn-ui=booking] .booking-summary-collapse>summary{background:var(--sgn-soft)!important;color:var(--sgn-ink)!important}
+html[data-sgn-ui=booking] .booking-direction-group{border-radius:var(--sgn-radius)!important}
+html[data-sgn-ui=booking] .booking-fold-panel{max-width:100%!important}
+html[data-sgn-ui=lists] #dkImport .panel{padding:12px!important;margin-bottom:10px!important}
+html[data-sgn-ui=lists] #dkImport table td{font-size:13px!important}
+html[data-sgn-ui=lists] #dkImport .sectiontag{background:var(--sgn-soft)!important;color:var(--sgn-arrival)!important}
+html[data-sgn-ui=lists] #dkImport .panel:has(#departureRows) .sectiontag{color:var(--sgn-departure)!important}
+html[data-sgn-ui=pickup] #app :is(.worktable,.desk) :is(td,th){font-size:12px!important;line-height:1.35!important}
+html[data-sgn-ui=pickup] #app :is(.worktable,.desk) td{padding-block:5px!important}
+html[data-sgn-ui=pickup] #app :is(.worktable,.desk) td:first-child{font-variant-numeric:tabular-nums!important}
+html[data-sgn-ui=pickup] #app :is(.flight,.flightno){font-weight:700!important;font-variant-numeric:tabular-nums!important}
+html[data-sgn-ui=pickup] #app :is(#jobDrawer,.pickup-main-tabs button,#pickupListTab,#pickupSetupTab){border-radius:6px!important}
+html[data-sgn-ui=pickup] #app .pickup-main-tabs button[aria-selected=true]{background:var(--sgn-accent)!important;color:#fff!important}
+html[data-sgn-ui=pickup] #app #jobDrawer{background:var(--sgn-soft)!important;color:var(--sgn-ink)!important;border-color:var(--sgn-line)!important}
+html[data-sgn-ui=pickup] #app .card-actions{gap:6px!important}
+html[data-sgn-ui=schedule] .wrap .panel{border-color:var(--sgn-line)!important}
+html[data-sgn-ui=schedule] .tablewrap th{font-size:12px!important}
+html[data-sgn-ui=schedule] .tablewrap :is(td,th):first-child{position:sticky!important;left:0;z-index:2;background:var(--sgn-surface)!important;color:var(--sgn-ink)!important;box-shadow:1px 0 var(--sgn-line)!important}
+html[data-sgn-ui=schedule] .tablewrap thead th:first-child{z-index:3;background:var(--sgn-soft)!important}
+html[data-sgn-ui=accounts] :is(.hero,.panel){border-color:var(--sgn-line)!important}
+html[data-sgn-ui=accounts] .hero{background:var(--sgn-surface)!important;color:var(--sgn-ink)!important;box-shadow:none!important}
+html[data-sgn-ui=accounts] .hero :is(h1,h2,p){color:var(--sgn-ink)!important}
+html[data-sgn-ui=accounts] table td{font-size:13px!important}
+}
