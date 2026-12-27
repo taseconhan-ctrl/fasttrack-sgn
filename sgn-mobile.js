@@ -28,6 +28,12 @@
 `
  document.head.append(css)
  if(!side||!menu)return
+ // Add the authenticated overtime module to the shared sidebar.
+ if(!side.querySelector('a[href="phieu-tang-ca.html"]')){
+  const holder=document.createElement('div');holder.innerHTML="<a class=\"ft-nav-link\" href=\"phieu-tang-ca.html\" title=\"Phiếu tăng ca\" aria-label=\"Phiếu tăng ca\"><span class=\"ft-nav-icon\" aria-hidden=\"true\"><svg viewBox=\"0 0 24 24\" width=\"19\" height=\"19\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><rect x=\"5\" y=\"4\" width=\"14\" height=\"16\" rx=\"2\"/><path d=\"M9 4V2h6v2M9 9h6M9 13h6M9 17h4\"/></svg></span><span>Phiếu tăng ca</span></a>";
+  const target=side.querySelector('a[href="xep-lich.html"]');
+  if(target)target.before(holder.firstElementChild);else (side.querySelector('nav')||side).append(holder.firstElementChild);
+ }
  const read=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}}
  const write=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch{}}
  const prefs=document.createElement('details');prefs.id='sgnPrefs'
