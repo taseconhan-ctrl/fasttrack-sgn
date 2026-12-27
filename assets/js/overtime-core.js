@@ -23,16 +23,15 @@ export function manualInterval(date,start,end){
  if(base===null||a===null||b===null||a===b)throw Error('Ngày hoặc giờ không hợp lệ; giờ bắt đầu và kết thúc phải khác nhau.');
  return {start:base+a,end:base+b+(b<a?1440:0)};
 }
-function closestMinute(t,target){return [t-1440,t,t+1440,t+2880].sort((a,b)=>Math.abs(a-target)-Math.abs(b-target))[0]}
-export function attendanceIntervals(date,shift,inTime,outTime){
- const base=dayValue(date),s=SHIFTS[String(shift??'').trim().toUpperCase()],a=timeValue(inTime),b=timeValue(outTime);
- if(base===null||a===null||b===null||!s)throw Error('Thiếu ngày, ca hợp lệ hoặc giờ vào/ra.');
- const start=closestMinute(a,s[0]),end=closestMinute(b,s[1]);
- if(end<=start||end-start>1440||end<=s[0]||start>=s[1])throw Error('Giờ vào/ra không khớp với ca; cần đối chiếu thủ công.');
- const intervals=[];
- if(start<s[0])intervals.push({start:base+start,end:base+s[0]});
- if(end>s[1])intervals.push({start:base+s[1],end:base+end});
- return intervals;
+// Infer the 8-hour work period entirely from the actual check-in; ignore the roster code.
+export function attendanceIntervals(date,inTime,outTime,legacyOut){
+ if(arguments.length===4){inTime=outTime;outTime=legacyOut}
+ const base=dayValue(date),a=timeValue(inTime),b=timeValue(outTime);
+ if(base===null||a===null||b===null||a===b)throw Error('Thiếu ngày, giờ vào/ra hoặc hai giờ trùng nhau.');
+ const shiftStart=Math.round(a/60)*60;
+ const shiftEnd=shiftStart+480;
+ const end=b+(b<a?1440:0);
+ return end>shiftEnd?[{start:base+shiftEnd,end:base+end}]:[];
 }
 export function mergeIntervals(intervals){
  const out=[];
