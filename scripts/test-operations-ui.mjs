@@ -68,6 +68,8 @@ try {
     rows.innerHTML='<tr><td>DEMO PARTNER</td><td>Ống</td><td>VN780</td><td>DEMO GUEST WITH A LONG NAME (+5)</td><td>27/12</td><td>19:20</td><td>Normal Arv</td><td>TEST01</td><td>Nhân viên mẫu</td><td><button class="photo-mini" id="testPhoto" aria-label="Ảnh mẫu">Ảnh</button></td></tr>';
    }
    if(route==='xep-lich.html'){
+    // This isolated page has no auth script or real data. Mirror the authorized visual state only.
+    document.documentElement.classList.add('schedule-authorized');
     document.getElementById('month').value='2026-12';
     document.getElementById('schedule').innerHTML='<thead><tr><th>Nhân viên</th><th>1</th><th>2</th></tr></thead><tbody><tr><td>Nhân viên mẫu</td><td><select data-day="1" data-i="0"><option>A</option><option>B</option></select></td><td><select data-day="2" data-i="0"><option>C</option><option>OFF</option></select></td></tr></tbody>';
    }
@@ -97,9 +99,9 @@ try {
  async function checkHit(selector,label){
   const target=page.locator(selector);
   assert.equal(await target.count(),1,label);
-  const r=await target.evaluate(el=>{const s=getComputedStyle(el);return {height:parseFloat(s.minHeight),width:parseFloat(s.minWidth),rect:el.getBoundingClientRect().height}});
+  const r=await target.evaluate(el=>{const s=getComputedStyle(el);return {height:parseFloat(s.minHeight),width:parseFloat(s.minWidth),rect:el.getBoundingClientRect().height,visibility:s.visibility}});
   assert.ok(r.height>=44,label+' target min height '+JSON.stringify(r));
-  if(r.rect>0)assert.ok(r.rect>=43,label+' visible hit area '+JSON.stringify(r));
+  assert.ok(r.rect>=43&&r.visibility==='visible',label+' visible hit area '+JSON.stringify(r));
   interactions++;
  }
  for(const route of pages){
