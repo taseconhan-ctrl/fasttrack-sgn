@@ -1,0 +1,9 @@
+@layer sgn-operations {
+/* Preserve the app's existing dark-mode toggle. Do not recolor operational
+   row classes: priority, completion, service, shift and warning states own their colors. */
+html[data-sgn-ui].sgnDark :is(input:not([type=checkbox],[type=radio],[type=range],[type=hidden]),select,textarea){color:var(--sgn-ink)!important;background:var(--sgn-surface)!important;border-color:var(--sgn-line)!important}
+html[data-sgn-ui].sgnDark .ft-topbar{background:#142b45!important}
+html[data-sgn-ui].sgnDark :is(.ft-content,.ft-sidebar,.panel,.workspace-choice,.day) :is(h1,h2,h3,label,summary,.hint,.muted){color:var(--sgn-ink)!important}
+html[data-sgn-ui].sgnDark :is(.ft-menu-toggle):focus-visible{outline-color:#d1e2ff!important}
+html[data-sgn-ui].sgnDark .workspace-choice[aria-current=page]{background:var(--sgn-soft)!important}
+}

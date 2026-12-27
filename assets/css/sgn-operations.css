@@ -1,0 +1,9 @@
+/* SGN Operations v1: scoped visual layer on top of legacy functional styles.
+   Each imported file is presentation-only; no JavaScript or routing dependencies. */
+@import url("tokens.css");
+@import url("base.css");
+@import url("components.css");
+@import url("pages/operations.css");
+@import url("pages/tools.css");
+@import url("responsive.css");
+@import url("themes.css");

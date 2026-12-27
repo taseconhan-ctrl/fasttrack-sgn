@@ -1,0 +1,32 @@
+/* Presentation-only properties are deliberately in one cascade layer:
+   layered !important overrides older unlayered !important without escalating selectors.
+   No generic display/position overrides: hidden, role, drawer, filter, auth and view states remain owned by the app. */
+@layer sgn-operations {
+html[data-sgn-ui],html[data-sgn-ui] body{background:var(--sgn-canvas)!important;color:var(--sgn-ink)!important;font-family:var(--sgn-font)!important}
+html[data-sgn-ui] body{font-size:14px!important;line-height:1.5!important;-webkit-font-smoothing:antialiased}
+html[data-sgn-ui] :is(button,input,select,textarea){font-family:var(--sgn-font)!important;box-sizing:border-box}
+html[data-sgn-ui] :is(button,a,input,select,textarea,summary):focus-visible{outline:2px solid var(--sgn-focus)!important;outline-offset:2px!important}
+html[data-sgn-ui] :is(input,textarea)::placeholder{color:var(--sgn-muted)!important;opacity:.9}
+html[data-sgn-ui] :is(h1,h2,h3){letter-spacing:0!important;text-shadow:none!important}
+html[data-sgn-ui] :is(h1,h2,h3,button,summary){overflow-wrap:break-word}
+html[data-sgn-ui] :is(input[type=date],input[type=time],input[type=number],time,table){font-variant-numeric:tabular-nums}
+html[data-sgn-ui] :is(.ft-app,.ft-main,.ft-content){background:var(--sgn-canvas)!important;color:var(--sgn-ink)!important}
+html[data-sgn-ui] .ft-main{min-width:0!important}
+html[data-sgn-ui] .ft-content{min-width:0!important;box-sizing:border-box!important}
+html[data-sgn-ui] :is(.ft-topbar,header.top){background:var(--sgn-navy)!important;color:#fff!important;box-shadow:none!important;border-bottom:1px solid #243f5f!important}
+html[data-sgn-ui] .ft-topbar{min-height:var(--sgn-header)!important;gap:10px!important}
+html[data-sgn-ui] :is(.ft-topbar,.top) :is(.ft-top-context b,.ft-top-context small,.ft-menu-toggle,.ft-menu-toggle span,.ft-account-link,.ft-topbar-title){color:#fff!important;text-shadow:none!important}
+html[data-sgn-ui] .ft-menu-toggle{border-color:#ffffff55!important;border-radius:6px!important;min-width:40px!important;min-height:40px!important;background:transparent!important}
+html[data-sgn-ui] .ft-menu-toggle span{background:#fff!important}
+html[data-sgn-ui] .ft-top-context{min-width:0!important}
+html[data-sgn-ui] .ft-top-context b{font-size:18px!important;font-weight:700!important;line-height:1.25!important}
+html[data-sgn-ui] .ft-top-context small{font-size:10px!important;letter-spacing:0!important;opacity:.8}
+html[data-sgn-ui] .ft-sidebar{background:var(--sgn-surface)!important;color:var(--sgn-ink)!important;border-color:var(--sgn-line)!important;box-shadow:none!important}
+html[data-sgn-ui] .ft-sidebar :is(.ft-brand,.ft-sidebar-foot,.ft-nav-label,.sgn-section){background:var(--sgn-surface)!important;border-color:var(--sgn-line)!important;color:var(--sgn-muted)!important}
+html[data-sgn-ui] .ft-sidebar :is(.ft-brand-copy b,.ft-nav-link,.ft-operations-toggle){color:var(--sgn-ink)!important}
+html[data-sgn-ui] .ft-sidebar .ft-brand-mark{background:var(--sgn-navy)!important;color:white!important;border-radius:8px!important;box-shadow:none!important}
+html[data-sgn-ui] .ft-sidebar :is(.ft-nav-link,.ft-operations-toggle){border-radius:6px!important;min-height:42px!important}
+html[data-sgn-ui] .ft-sidebar :is(.ft-nav-link.active,.ft-nav-link[aria-current=page],.ft-nav-link:hover,.ft-operations-toggle:hover){background:var(--sgn-soft)!important;color:var(--sgn-ink)!important}
+html[data-sgn-ui] .ft-sidebar .ft-nav-icon{color:var(--sgn-arrival)!important}
+@media(prefers-reduced-motion:reduce){html[data-sgn-ui]{scroll-behavior:auto!important}html[data-sgn-ui] :is(.ft-sidebar,.ft-main,button,a){transition:none!important;animation:none!important}}
+}
