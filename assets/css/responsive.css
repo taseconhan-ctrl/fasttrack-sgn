@@ -13,7 +13,14 @@
  html[data-sgn-ui=booking] #bookingMain:has(#results:not(:empty):not([hidden]))>.panel:has(#raw){grid-column:1;grid-row:3;min-width:0}
  html[data-sgn-ui=booking] #bookingMain:has(#results:not(:empty):not([hidden]))>#results{grid-column:2;grid-row:3;min-width:0}
 }
+@media(max-width:1050px){
+ html[data-sgn-ui=preview] .workspace{grid-template-columns:minmax(0,1fr)!important}
+ html[data-sgn-ui=preview] :is(.main,.content,.workspace,.panel,.table-wrap){min-width:0!important;max-width:100%!important}
+}
 @media(max-width:760px){
+ html[data-sgn-ui=preview] :is(.topbar,.search,.search input){min-width:0!important;max-width:100%!important}
+ html[data-sgn-ui=preview] .search{flex:1 1 0!important}
+ html[data-sgn-ui=preview] .account{flex:0 0 auto!important}
  :root[data-sgn-ui]{--sgn-padding:12px;--sgn-header:52px}
  html[data-sgn-ui] .ft-topbar{padding-inline:10px!important;gap:8px!important}
  html[data-sgn-ui] .ft-top-context b{font-size:16px!important}
