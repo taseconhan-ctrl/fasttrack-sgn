@@ -1,8 +1,8 @@
 <!doctype html><html lang="vi" data-sgn-ui="qfb"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="preload" href="inter.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="inter-vn.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="../assets/css/operations.css?v=2">
-<script defer src="../assets/js/operations.js?v=2"></script>
+<link rel="stylesheet" href="../assets/css/operations.css?v=20261227-impeccable3">
+<script defer src="../assets/js/operations.js?v=20261227-impeccable3"></script>
 <link rel="stylesheet" href="../assets/css/sgn-operations.css?v=20261227-operations1">
 <title>QFB · Taseco | Điều hành quầy T2</title>
 <style>
@@ -34,14 +34,14 @@ body{background:#f4f8f5;color:#153834}header{border-bottom-color:#dae7df}.logo{p
 <div><strong>Chọn một hoặc nhiều phiếu</strong><p>Ảnh hoặc PDF · Mỗi tệp là một phiếu</p><div id="loading" role="status"></div></div>
 <div class="tools"><button id="pick" class="solid" data-i="upload">Chọn tệp</button><button id="camera" data-i="camera">Chụp ảnh</button></div></section>
 <input multiple hidden type="file" id="file" accept="image/*,application/pdf"><input hidden type="file" id="cam" accept="image/*" capture="environment">
-<div id="batch" class="row"></div><div class="row" id="actions"><button id="blank">＋ Phiếu mới</button><button id="remove">Gỡ phiếu</button><button id="save" class="solid">Lưu vào lịch sử</button></div><details hidden id="source"><summary>Xem ảnh và văn bản nhận dạng</summary><img id="preview"><textarea id="raw"></textarea><button id="redo">Tách lại các dòng</button></details>
+<div id="batch" class="row"></div><div class="row" id="actions"><button id="blank">＋ Phiếu mới</button><button id="remove">Gỡ phiếu</button><button id="save" class="solid">Lưu vào lịch sử</button></div><details hidden id="source"><summary>Xem ảnh và văn bản nhận dạng</summary><img id="preview"><textarea id="raw" aria-label="Văn bản nhận dạng phiếu xuất kho"></textarea><button id="redo">Tách lại các dòng</button></details>
 <p id="note" role="status"></p>
 <section class="panel"><div class="flex bar"><h2>Bảng dữ liệu</h2><span id="count" class="tag"></span><div class="tools"><button id="sheets" data-i="sheet">Google Sheets</button><button id="excel" data-i="down" class="solid">Xuất Excel</button></div></div>
 <div class="meta"><label>Số chứng từ<input id="code"></label><label>Ngày xuất<input id="date"></label><label>Kho xuất<input id="from"></label><label>Kho nhập<input id="to"></label></div>
 <div id="checks" class="row"><span id="stats"></span><label><input type="checkbox" id="problems"> Chỉ dòng cần xem</label><button id="learn">Nhớ mã đã sửa</button></div><div class="scroll"><table><thead><tr><th>STT</th><th>Mã hàng</th><th>Tên hàng hóa</th><th>ĐVT</th><th>Yêu cầu</th><th>Thực nhận</th><th>Đơn giá</th><th>Thành tiền</th><th>Kiểm tra</th><th></th></tr></thead><tbody></tbody></table></div>
 <div class="flex bottom"><button id="add" class="plain" data-i="plus">Thêm dòng</button><button id="empty" class="plain">Tạo bảng trống</button><button id="sample" class="plain">Mở phiếu mẫu</button></div></section></div>
 <section id="book" class="panel card" hidden><h2>Lịch sử nhập hàng</h2><p>Để chuyển từ web cũ, xuất Excel ở Tổng hợp → Tất cả lịch sử rồi nhập tại đây. Chỉ lưu trên trình duyệt này. Ngày trống được lọc theo ngày lưu. Xuất Excel trước khi xóa dữ liệu trình duyệt.</p>
-<div class="row filters"><input id="find" placeholder="Tìm số phiếu, tên hàng, mã hàng"><label>Từ ngày<input type="date" id="since"></label><label>Đến ngày<input type="date" id="until"></label><button id="clear">Bỏ lọc</button></div><div id="records"></div></section>
+<div class="row filters"><input id="find" aria-label="Tìm số phiếu, tên hàng hoặc mã hàng" placeholder="Tìm số phiếu, tên hàng, mã hàng"><label>Từ ngày<input type="date" id="since"></label><label>Đến ngày<input type="date" id="until"></label><button id="clear">Bỏ lọc</button></div><div id="records"></div></section>
 <section id="report" class="panel card" hidden><h2>Tổng hợp nhập hàng</h2><div class="row filters"><select id="scope"><option value="batch">Phiếu đang mở</option><option value="all">Tất cả lịch sử</option><option value="day">Theo ngày</option><option value="week">Theo tuần</option><option value="month">Theo tháng</option></select><input type="date" id="period" hidden><button id="repSheets">Google Sheets</button><button id="repExcel" class="solid">Xuất Excel</button></div><p id="summary"></p><div id="results" class="scroll"></div></section>
 <section id="catalog" class="panel card" hidden><h2>Danh mục QFB</h2><p>Mã, tên và đơn vị được nhớ trên thiết bị này để đối chiếu lần sau. Số lượng luôn đọc từ phiếu.</p><div class="row filters"><input id="query" placeholder="Tìm mã hoặc tên hàng"><button id="newItem" class="solid">＋ Thêm mã</button></div><div id="items"></div></section>
 </div></main>
