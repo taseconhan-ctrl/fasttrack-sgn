@@ -1,5 +1,5 @@
-// Browser smoke test with static fixtures only: never signs in, sends messages,
-// writes bookings, talks to production APIs, or asserts real authenticated flows.
+// Isolated UI smoke and interaction checks. This server strips all production
+// scripts, never signs in, sends messages, writes bookings, or contacts production APIs.
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import path from 'node:path';
@@ -13,7 +13,7 @@ const pages=[
  'goi-y-phan-hoi.html','fasttrack-ai-agent.html','phieu-tang-ca.html',
  'bootstrap-managers.html','qfb/index.html','ui-shell-preview.html'
 ];
-const mime={'.html':'text/html; charset=utf-8','.css':'text/css; charset=utf-8','.woff2':'font/woff2','.svg':'image/svg+xml','.png':'image/png'};
+const mime={'.html':'text/html; charset=utf-8','.css':'text/css; charset=utf-8','.js':'text/javascript; charset=utf-8','.woff2':'font/woff2','.svg':'image/svg+xml','.png':'image/png'};
 const server=http.createServer(async(req,res)=>{
  try{
   const u=new URL(req.url,'http://localhost');
@@ -21,33 +21,61 @@ const server=http.createServer(async(req,res)=>{
   if(!p.startsWith(root+path.sep)){res.writeHead(403);return res.end()}
   let content=await fs.readFile(p);
   if(p.endsWith('.html')){
-   // Isolate the visual contract; no production scripts or real customer data.
-   let html=content.toString().replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi,'');
-   if(u.searchParams.has('legacy'))html=html.replace(/ data-sgn-ui="[^"]+"/,'').replace(/<link rel="stylesheet" href="[^"]*sgn-operations\.css[^"]*">/,'');
+   const legacy=u.searchParams.has('legacy');
+   // Run only the presentation module and demo-only preview script.
+   let html=content.toString().replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi,script=>{
+    if(legacy)return '';
+    return /src=["'][^"']*assets\/js\/operations\.js\?v=/.test(script)
+        ||(p.endsWith('ui-shell-preview.html')&&script.includes('const menuButtons='))?script:'';
+   });
+   if(legacy)html=html.replace(/ data-sgn-ui="[^"]+"/,'').replace(/<link rel="stylesheet" href="[^"]*(?:sgn-operations|\/operations)\.css[^"]*">/g,'');
    content=html;
   }
-  res.writeHead(200,{'Content-Type':mime[path.extname(p)]||'application/octet-stream'});res.end(content)
+  res.writeHead(200,{'Content-Type':mime[path.extname(p)]||'application/octet-stream'});res.end(content);
  }catch{res.writeHead(404);res.end('Not found')}
 });
 await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
 const origin='http://127.0.0.1:'+server.address().port;
-let browser,checks=0;
+let browser,checks=0,interactions=0;
 try {
- browser=await chromium.launch({headless:true,args:['--no-sandbox']});
- const context=await browser.newContext({viewport:{width:1440,height:900},serviceWorkers:'block'});
- await context.route('**/*',route=>route.request().url().startsWith(origin)?route.continue():route.abort());
+ browser=await chromium.launch({headless:true,args:['--no-sandbox'],...(process.env.SGN_CHROMIUM?{executablePath:process.env.SGN_CHROMIUM}:{})});
+ const context=await browser.newContext({viewport:{width:1440,height:900},serviceWorkers:'block',timezoneId:'Asia/Ho_Chi_Minh'});
+ await context.route('**/*',route=>route.request().url().startsWith(origin+'/')?route.continue():route.abort());
  const page=await context.newPage();
+ const errors=[];
+ page.on('pageerror',e=>errors.push(String(e)));
  const fixture=async route=>{
   await page.evaluate(route=>{
+   const show=id=>{const x=document.getElementById(id);if(x)x.hidden=false};
+   const hide=id=>{const x=document.getElementById(id);if(x)x.hidden=true};
    if(route.startsWith('ung-don-khach')){
-    const app=document.getElementById('app');app.hidden=false;
-    document.getElementById('loginRequired').hidden=true;
-    document.getElementById('appLoading').hidden=true;
-    if(route.includes('nhan-don'))app.classList.add('shift-work');
+    show('app');hide('loginRequired');hide('appLoading');
+    const app=document.getElementById('app');
+    if(route.includes('nhan-don')){app.classList.add('shift-work');show('shiftPanel')}
+    else app.classList.add('list-compact');
     const cards=document.getElementById('cards');
-    if(cards){cards.hidden=false;cards.innerHTML='<div class="tablewrap deskWrap wide"><table class="desk worktable"><thead><tr><th>Giờ</th><th>Flight</th><th>Khách</th><th>Đối tác</th><th>Order</th><th>Trạng thái</th></tr></thead><tbody><tr><td>19:20</td><td>VN780</td><td>Demo Guest</td><td>DEMO</td><td>TEST01</td><td>Đã nhận</td></tr></tbody></table></div>'}
+    if(cards){
+     cards.hidden=false;
+     cards.innerHTML='<div class="tablewrap deskWrap wide"><table class="desk worktable"><thead><tr><th>Giờ</th><th>Flight</th><th>Khách</th><th>Đối tác</th><th>Order</th><th>Copy</th><th>Liên hệ</th><th>Trạng thái</th></tr></thead><tbody><tr class="pickup-color-priority"><td data-label="Giờ">19:20</td><td data-label="Flight">VN780</td><td data-label="Họ tên khách">DEMO GUEST WITH A LONG NAME (+5)</td><td data-label="Đối tác">DEMO PARTNER</td><td data-label="Order">TEST01 <a href="#fixture" class="sgn-order-link" aria-label="Mở đơn mẫu">↗</a><a class="sgn-order-link" hidden id="testHiddenOrder">Ẩn</a></td><td data-label="Copy"><div class="sgn-copy"><button type="button" id="testCopy">Copy</button></div></td><td data-label="Liên hệ"><div class="sgn-contact"><button type="button" id="testContact">WA</button></div></td><td data-label="Trạng thái">Đã nhận</td></tr></tbody></table></div>';
+    }
    }
-   if(route==='phieu-tang-ca.html'){document.getElementById('loading').hidden=true;document.getElementById('app').hidden=false;}
+   if(route.startsWith('soan-booking')){
+    const r=document.getElementById('results');
+    r.innerHTML='<article class="booking"><h2>DEMO booking</h2><pre>ARRIVAL – 27/12 – TEST01 – DEMO GUEST WITH A LONG NAME – VN780 – 19:20</pre><div class="booking-copy-actions"><button type="button" id="testBookingCopy">Sao chép</button></div></article>';
+   }
+   if(route==='don-khach.html'){
+    const rows=document.getElementById('arrivalRows');
+    rows.innerHTML='<tr><td>DEMO PARTNER</td><td>Ống</td><td>VN780</td><td>DEMO GUEST WITH A LONG NAME (+5)</td><td>27/12</td><td>19:20</td><td>Normal Arv</td><td>TEST01</td><td>Nhân viên mẫu</td><td><button class="photo-mini" id="testPhoto" aria-label="Ảnh mẫu">Ảnh</button></td></tr>';
+   }
+   if(route==='xep-lich.html'){
+    document.getElementById('month').value='2026-12';
+    document.getElementById('schedule').innerHTML='<thead><tr><th>Nhân viên</th><th>1</th><th>2</th></tr></thead><tbody><tr><td>Nhân viên mẫu</td><td><select data-day="1" data-i="0"><option>A</option><option>B</option></select></td><td><select data-day="2" data-i="0"><option>C</option><option>OFF</option></select></td></tr></tbody>';
+   }
+   if(route==='phieu-tang-ca.html'){hide('loading');show('app')}
+   if(route==='loc-khach-quoc-noi.html'||route==='goi-y-phan-hoi.html')show('aiMain');
+   if(route==='goi-y-phan-hoi.html'){show('results')}
+   if(route==='bao-cao.html'||route==='fasttrack-ai-agent.html')show('panel');
+   if(route==='qfb/index.html'){show('stockroom')}
   },route);
  };
  async function measure(route,width,legacy=false){
@@ -55,17 +83,27 @@ try {
   const suffix=legacy?(route.includes('?')?'&legacy=1':'?legacy=1'):'';
   await page.goto(origin+'/'+route+suffix,{waitUntil:'load'});
   await fixture(route);
+  if(!legacy)await page.waitForFunction(()=>!!document.documentElement.dataset.density);
   return page.evaluate(()=>{
    const root=document.documentElement,body=getComputedStyle(document.body);
    const hidden=[...document.querySelectorAll('[hidden]')].filter(x=>getComputedStyle(x).display!=='none').map(x=>x.id||x.tagName);
+   const sidebar=document.querySelector('.ft-sidebar');
    return {width:root.clientWidth,scroll:Math.max(root.scrollWidth,document.body.scrollWidth),
     font:body.fontFamily,bg:body.backgroundColor,token:getComputedStyle(root).getPropertyValue('--sgn-navy').trim(),
-    menu:document.querySelector('.ft-sidebar')?getComputedStyle(document.querySelector('.ft-sidebar')).display:null,
-    hidden, styles:[...document.styleSheets].filter(x=>x.href&&x.href.includes('sgn-operations.css')).length};
+    menu:sidebar?getComputedStyle(sidebar).display:null,hidden,
+    styles:[...document.styleSheets].filter(x=>x.href&&x.href.includes('sgn-operations.css')).length};
   });
  }
+ async function checkHit(selector,label){
+  const target=page.locator(selector);
+  assert.equal(await target.count(),1,label);
+  const r=await target.evaluate(el=>{const s=getComputedStyle(el);return {height:parseFloat(s.minHeight),width:parseFloat(s.minWidth),rect:el.getBoundingClientRect().height}});
+  assert.ok(r.height>=44,label+' target min height '+JSON.stringify(r));
+  if(r.rect>0)assert.ok(r.rect>=43,label+' visible hit area '+JSON.stringify(r));
+  interactions++;
+ }
  for(const route of pages){
-  for(const width of [390,1440]){
+  for(const width of [375,430,768,1024,1440]){
    const before=await measure(route,width,true),after=await measure(route,width);
    assert.equal(after.styles,1,route+' design stylesheet');
    assert.equal(after.token,'#142b45',route+' design tokens');
@@ -74,19 +112,70 @@ try {
    assert.ok(after.scroll<=Math.max(width+4,before.scroll+4),route+' new document overflow at '+width+' ('+before.scroll+' -> '+after.scroll+')');
    assert.deepEqual(after.hidden.filter(x=>!before.hidden.includes(x)),[],route+' hidden element regression');
    if(before.menu==='none')assert.equal(after.menu,'none',route+' menu default');
+   if(after.scroll>width+4)console.warn('Existing overflow requires review',route,width,after.scroll-width);
+   if(width<=768){
+    if(route.startsWith('ung-don-khach')){
+     await checkHit('#testCopy',route+' Copy');await checkHit('#testContact',route+' contact');
+     assert.equal(await page.locator('#testHiddenOrder').isVisible(),false,'Missing order URLs stay hidden');
+    }
+    if(route==='don-khach.html')await checkHit('#testPhoto','Photo action');
+    if(route.startsWith('soan-booking'))await checkHit('#testBookingCopy','Booking copy');
+    if(route==='xep-lich.html')await checkHit('#schedule select[data-day="1"]','Schedule edit');
+   }
    checks++;
    console.log('PASS',route,width,'px','overflow',before.scroll-width,'→',after.scroll-width);
   }
  }
- for(const route of ['index.html','soan-booking.html','don-khach.html','ung-don-khach.html?tab=nhan-don','phieu-tang-ca.html']){
-  for(const width of [375,430,768,1024]){
-   const before=await measure(route,width,true),after=await measure(route,width);
-   assert.ok(after.scroll<=Math.max(width+4,before.scroll+4),route+' overflow '+width);
-   assert.equal(after.token,'#142b45');
-   checks++;
-   console.log('PASS',route,width,'px');
-  }
+
+ // Exercise the real display-only module using fake data.
+ await measure('xep-lich.html',768);
+ const shift=page.locator('#schedule select[data-day="1"]');
+ await page.waitForFunction(()=>document.querySelector('#schedule select[data-day="1"]')?.dataset.shift==='A');
+ await shift.selectOption('B');
+ await page.waitForFunction(()=>document.querySelector('#schedule select[data-day="1"]')?.dataset.shift==='B');
+ assert.equal(await shift.getAttribute('aria-label'),'Nhân viên mẫu, ngày 1');
+ interactions+=2;
+
+ await measure('don-khach.html',375);
+ const prefs=page.locator('.ops-settings select');
+ assert.equal(await prefs.count(),1);
+ await prefs.evaluate(el=>{el.value='comfortable';el.dispatchEvent(new Event('change',{bubbles:true}))});
+ await page.waitForFunction(()=>document.documentElement.dataset.density==='comfortable');
+ await page.reload({waitUntil:'load'});
+ assert.equal(await page.locator('html').getAttribute('data-density'),'comfortable');
+ await page.locator('.ops-settings select').evaluate(el=>{el.value='auto';el.dispatchEvent(new Event('change',{bubbles:true}))});
+ assert.equal(await page.locator('html').getAttribute('data-density'),'standard');
+ interactions+=3;
+
+ await measure('ung-don-khach.html',375);
+ for(const id of ['loginUsername','loginPin','dateFilter','search']){
+  assert.equal(await page.locator('#'+id).evaluate(el=>!!(el.labels?.length||el.getAttribute('aria-label')||el.getAttribute('aria-labelledby'))),true,'Accessible label '+id);
+  interactions++;
  }
+ await measure('quan-ly-tai-khoan.html',768);
+ const accountNav=page.locator('.ops-nav');
+ assert.equal(await accountNav.count(),1);
+ const history=accountNav.getByRole('button',{name:'Lịch sử truy cập'});
+ await history.evaluate(el=>el.click());
+ assert.equal(await history.getAttribute('aria-pressed'),'true');
+ assert.equal(await page.locator('#accessHistoryPanel').evaluate(el=>el.classList.contains('ops-away')),false);
+ await accountNav.getByRole('button',{name:'Tài khoản'}).evaluate(el=>el.click());
+ assert.equal(await page.locator('#accessHistoryPanel').evaluate(el=>el.classList.contains('ops-away')),true);
+ interactions+=2;
+
+ for(const width of [375,1440]){
+  await measure('ui-shell-preview.html',width);
+  const sidebar=page.locator('#previewSidebar'),toggle=page.locator(width===375?'#mobileMenu':'#sidebarToggle');
+  assert.equal(await sidebar.isVisible(),false,'Preview starts closed');
+  await toggle.click();
+  assert.equal(await sidebar.isVisible(),true,'Preview opens');
+  assert.equal(await toggle.getAttribute('aria-expanded'),'true');
+  await page.keyboard.press('Escape');
+  assert.equal(await sidebar.isVisible(),false,'Escape closes preview');
+  assert.equal(await toggle.getAttribute('aria-expanded'),'false');
+  interactions+=4;
+ }
+ assert.deepEqual(errors,[],'Unexpected presentation script errors');
  await context.close();
- console.log('Completed '+checks+' viewport smoke tests (static isolated fixtures).');
+ console.log('Completed '+checks+' viewport smoke checks and '+interactions+' interaction assertions (isolated fixtures).');
 }finally{if(browser)await browser.close();await new Promise(resolve=>server.close(resolve))}

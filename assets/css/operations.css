@@ -1,11 +1,11 @@
-/* Interaction and density variants for SGN Operations. */
+/* SGN Operations: density, responsive layout and interaction states. Presentation only. */
 @layer operations {
 @media screen {
-:root[data-sgn-ui]{--ops-mono:"IBM Plex Mono",Consolas,monospace;--ops-pad:9px;--ops-gap:16px;--ops-hit:36px}
+:root[data-sgn-ui]{--ops-mono:var(--sgn-font);--ops-pad:9px;--ops-gap:16px;--ops-hit:36px}
 :root[data-density=compact]{--ops-pad:5px;--ops-gap:12px;--ops-hit:32px}
 :root[data-density=comfortable]{--ops-pad:13px;--ops-gap:20px;--ops-hit:42px}
 
-html[data-density] :is(.ft-content,main) section.panel{padding:var(--ops-gap)!important}
+html[data-sgn-ui][data-density] :is(.ft-content,main) section.panel{padding:var(--ops-gap)!important}
 html[data-density] :is(.controls,.toolbar,.actions) button{min-height:var(--ops-hit)!important}
 .ops-nav button{background:var(--sgn-surface);color:var(--sgn-ink);border:1px solid var(--sgn-line);border-radius:8px;min-height:var(--ops-hit);cursor:pointer}
 .ops-nav button[aria-pressed=true]{background:var(--sgn-soft);color:var(--sgn-ink);border-color:var(--sgn-ink)}
@@ -34,16 +34,18 @@ table{font-variant-numeric:tabular-nums}
 @media(min-width:901px){
 :is(.tablewrap,.scroll,.deskWrap){max-height:72vh}
 :is(.tablewrap,.scroll,.deskWrap,.table-scale) thead th{position:sticky!important;top:0!important;z-index:3}
-.deskWrap .desk tbody td:first-child{position:sticky;left:0;background:var(--sgn-surface);color:var(--sgn-ink);z-index:1}
+.deskWrap .desk tbody td:first-child{position:sticky;left:0;background:var(--row-bg,var(--sgn-surface));color:var(--row-ink,var(--sgn-ink));z-index:1}
 .deskWrap .desk thead th:first-child{left:0;z-index:4}
 .worktable tbody td{padding-block:var(--ops-pad)!important}
 }
 @media(min-width:1150px){
-#bookingMain:has(>#results:not(:empty)):not(:has(>#savedReviewArchive:not([hidden]))){display:grid!important;grid-template-columns:minmax(320px,35%) minmax(0,1fr);gap:var(--ops-gap);align-items:start}
-#bookingMain>*{grid-column:1/-1;min-width:0}
-#bookingMain:has(>#results:not(:empty))>section.panel:nth-of-type(-n+3){grid-column:1}
-#bookingMain>#results:not(:empty){grid-column:2;grid-row:2/span 2;max-height:75vh;overflow:auto}
-html[data-page=goi-y-phan-hoi] #aiMain:has(#results:not([hidden])),html[data-page=phieu-tang-ca] #app:not([hidden]):has(#results:not([hidden])){display:grid;grid-template-columns:minmax(0,2fr) minmax(0,3fr);gap:16px;align-items:start}
+html[data-sgn-ui=booking] #bookingMain:has(>#results:not(:empty):not([hidden])):not(:has(>#savedReviewArchive:not([hidden]))){display:grid!important;grid-template-columns:minmax(290px,35%) minmax(0,1fr);gap:var(--ops-gap);align-items:start}
+html[data-sgn-ui=booking] #bookingMain>*{grid-column:1/-1;min-width:0}
+html[data-sgn-ui=booking] #bookingMain:has(>#results:not(:empty):not([hidden])):not(:has(>#savedReviewArchive:not([hidden])))>.panel:has(#staffProfile){grid-column:1;grid-row:2}
+html[data-sgn-ui=booking] #bookingMain:has(>#results:not(:empty):not([hidden])):not(:has(>#savedReviewArchive:not([hidden])))>.panel:has(#raw){grid-column:1;grid-row:3}
+html[data-sgn-ui=booking] #bookingMain:has(>#results:not(:empty):not([hidden])):not(:has(>#savedReviewArchive:not([hidden])))>#results{grid-column:2;grid-row:2/span 2;min-width:0;max-height:none!important;overflow:visible!important}
+html[data-sgn-ui=booking] #bookingMain:has(>#savedReviewArchive:not([hidden])){display:block!important}
+html[data-page=goi-y-phan-hoi] #aiMain:not([hidden]):has(#results:not([hidden])),html[data-page=phieu-tang-ca] #app:not([hidden]):has(#results:not([hidden])){display:grid;grid-template-columns:minmax(0,2fr) minmax(0,3fr);gap:16px;align-items:start}
 #aiMain>.ai-header{grid-column:1/-1}
 html[data-page=phieu-tang-ca] #results{grid-column:2;grid-row:1/span 2}
 }
@@ -53,29 +55,22 @@ html[data-page=phieu-tang-ca] #results{grid-column:2;grid-row:1/span 2}
 .controls,.actions,.ops-nav{flex-wrap:wrap!important;gap:8px!important}
 :is(.controls,.actions,.toolbar,.tabs,.ops-nav,.field,form,.ops-settings) :is(button,select,input:not([type=checkbox],[type=radio],[type=hidden],[type=range])),#ftMenuToggle,.ft-nav-link{min-height:44px!important}
 :is(.field,.controls,.grid,form) :is(input,textarea,select){font-size:16px!important}
-#cards :is(.sgn-contact,.sgn-copy){display:flex!important;flex-wrap:wrap!important;gap:4px!important}
+#cards :is(.sgn-contact,.sgn-copy):not([hidden]){flex-wrap:wrap!important;gap:6px!important}
 #cards :is(.sgn-contact,.sgn-copy) button,#cards .sgn-order-link{min-height:44px!important;min-width:44px!important;flex-shrink:0!important}
 #cards td[data-label="Họ tên khách"]{overflow-wrap:anywhere!important;line-height:1.45!important}
 #cards td[data-label="Giờ"] input{color:var(--sgn-arrival)!important}
 dialog{max-width:calc(100vw - 24px)!important;max-height:90dvh!important;overflow:auto}
 }
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{transition-duration:0s!important;animation-duration:.01ms!important;animation-iteration-count:1!important;scroll-behavior:auto!important}}
-}
-}
-@layer operations {
-@media screen {
+
 #schedule select[data-shift]:not([data-shift=""]){background:var(--shift-bg,#e8eef6)!important;color:#10243e!important;font-weight:650!important}
 [data-shift=A0]{--shift-bg:#daf2ff}[data-shift=A]{--shift-bg:#bad8ff}[data-shift=A1]{--shift-bg:#b9f1e8}[data-shift=HC]{--shift-bg:#dae6ee}[data-shift=B0]{--shift-bg:#ffedaa}[data-shift=B]{--shift-bg:#ffd3aa}[data-shift=C]{--shift-bg:#dfcdff}[data-shift=OFF]{--shift-bg:#e1e4e8}[data-shift=P]{--shift-bg:#ffd9eb}
 #schedule select{min-width:56px!important}
-html[data-page=soan-booking-tu-do] .workspace-switcher:before{content:"Soạn tự do";font-weight:650;color:var(--sgn-arrival);align-self:center}
 html[data-page=fasttrack-ai-agent] section,html[data-page=bao-cao] #panel,html[data-page=bootstrap-managers] #setupForm{border-radius:12px;line-height:1.5}
 #result .scroll,.preview{overflow:auto;max-width:100%}
 #issues{max-height:40vh;overflow:auto}
 #issues li{padding-block:6px;border-bottom:1px solid var(--sgn-line)}
-}
-}
-@layer operations {
-@media screen {
+
 
 #workspace+.menu a,.menu>a[href$=".html"]{border-radius:10px!important}
 #workspace+.menu a:hover,.menu>a[href$=".html"]:focus-visible{border-color:var(--sgn-arrival)!important}
@@ -91,7 +86,83 @@ html[data-page=fasttrack-ai-agent] section,html[data-page=bao-cao] #panel,html[d
 #topbar button,.tools button,#register button,#setupForm button,#manualMode button,#importMode button{min-height:44px!important}
 #days .day-head{flex-wrap:wrap;gap:8px}
 }
-}
-}
 
 @media(max-width:1050px){html[data-sgn-ui=preview] .workspace{grid-template-columns:minmax(0,1fr)}html[data-sgn-ui=preview] :is(.workspace>*,.search,.search input){min-width:0}html[data-sgn-ui=preview] .panel-head{flex-wrap:wrap}}
+
+
+/* Interaction targets preserve business state classes and the existing table/card toggle. */
+html[data-sgn-ui] :is(.ops-settings select,.ops-nav button){min-height:var(--ops-hit);max-width:100%;box-sizing:border-box}
+html[data-sgn-ui] .ops-scroll-region:focus-visible{outline:2px solid var(--sgn-focus)!important;outline-offset:-2px!important}
+html[data-sgn-ui] :is(.ft-topbar,.topbar) :is(button,a):focus-visible{outline-color:#d1e2ff!important}
+html[data-sgn-ui] :is(.ft-content,main) :is(.panel,.tablewrap,.table-wrap,.deskWrap,.scroll,.preview){min-width:0;max-width:100%;box-sizing:border-box}
+html[data-sgn-ui] :is(.ft-content,main) :is(.hint,.tip,.muted){overflow-wrap:anywhere}
+html[data-sgn-ui] :is(.ft-sidebar,.sidebar) :is(.ft-nav-link,.nav-item){overflow-wrap:anywhere}
+html[data-sgn-ui] :is(#status,#notice,#msg,#markSync,#photoStatus,#staffAuthMessage){overflow-wrap:anywhere}
+html[data-sgn-ui] :is(.ft-content,main) :is(textarea,pre){max-width:100%;box-sizing:border-box}
+html[data-sgn-ui=booking] #raw{resize:vertical}
+html[data-sgn-ui=booking] #results :is(.booking,.booking-fold-panel,.booking-direction-group){min-width:0;max-width:100%}
+html[data-sgn-ui=booking] #results :is(pre,textarea,.output){overflow-wrap:anywhere}
+html[data-sgn-ui=pickup] #cards td[data-label="Họ tên khách"]{overflow-wrap:anywhere}
+html[data-sgn-ui=pickup] #cards :is(.sgn-copy,.sgn-contact):not([hidden]){gap:5px!important;flex-wrap:wrap!important}
+html[data-sgn-ui=pickup] #cards :is(.sgn-copy,.sgn-contact) .action-used{font-weight:700!important}
+html[data-sgn-ui=lists] #dkImport :is(.controls,.top){min-width:0;gap:8px!important}
+html[data-sgn-ui=lists] #dkImport #search{min-width:0!important;width:100%}
+html[data-sgn-ui=lists] #dkImport table td{overflow-wrap:anywhere}
+html[data-sgn-ui=schedule] #schedule :is(th,td):first-child{white-space:normal!important;min-width:104px!important;max-width:190px!important;overflow-wrap:anywhere}
+html[data-sgn-ui=schedule] #schedule select[data-day]{font-variant-numeric:tabular-nums;min-height:var(--ops-hit)}
+html[data-sgn-ui=accounts] .ops-nav{padding:0;gap:8px}
+html[data-sgn-ui=accounts] .ops-nav button{min-width:120px}
+html[data-sgn-ui=reports] #domTabs{gap:6px!important;flex-wrap:wrap!important}
+html[data-sgn-ui=reports] #weekPanel iframe{width:100%;max-width:100%;box-sizing:border-box}
+html[data-sgn-ui=weekly] #result .scroll{max-width:100%}
+html[data-sgn-ui=overtime] :is(#manualMode,#importMode,#results,#days){min-width:0;max-width:100%}
+html[data-sgn-ui=agent] #devices article{overflow-wrap:anywhere}
+html[data-sgn-ui=qfb] :is(.zone,.meta,.bar,.tools){min-width:0;max-width:100%}
+html[data-sgn-ui=qfb] :is(#book,#report,#catalog) .scroll{max-height:70vh}
+html[data-sgn-ui=preview] #app:not(.menu-open) .sidebar{display:none!important}
+html[data-sgn-ui=preview] #app:not(.menu-open) .main{margin-left:0!important;width:100%!important}
+html[data-sgn-ui=preview] .topbar :is(#sidebarToggle,#mobileMenu){min-width:44px;min-height:44px}
+html[data-sgn-ui=preview] .search input{min-width:0;max-width:100%}
+html[data-sgn-ui=preview] .kpi{min-width:0}
+html[data-sgn-ui=preview] .activity-mark{background:var(--sgn-soft)!important;color:var(--sgn-accent)!important}
+html[data-sgn-ui=preview] .quick-actions .btn{min-height:var(--ops-hit)}
+html[data-sgn-ui=preview] .table-wrap{overflow-x:auto;max-width:100%}
+@media(max-width:720px){
+ html[data-sgn-ui=preview] #app.menu-open .sidebar{transform:translateX(0)!important}
+ html[data-sgn-ui=preview] #app.menu-open .main{margin-left:0!important}
+ html[data-sgn-ui=preview] .topbar{gap:8px!important}
+ html[data-sgn-ui=preview] .account{min-width:0!important}
+}
+@media(max-width:900px),(pointer:coarse){
+ :root[data-sgn-ui][data-density]{--ops-hit:44px}
+ html[data-sgn-ui] :is(.ft-menu-toggle,#adminMobileMenu,.ft-nav-link,.ft-operations-toggle):not([hidden]){min-height:44px!important}
+ html[data-sgn-ui] :is(.ft-menu-toggle,#adminMobileMenu){min-width:44px!important}
+ html[data-sgn-ui] :is(.toolbar,.controls,.actions,.tabs,.row,.ops-nav,.card-actions,.quick-actions,.booking-copy-actions,.extra-result-actions) :is(button,.btn,.linkbtn):not([hidden]){min-height:44px!important}
+ html[data-sgn-ui] :is(.controls,.actions,.tabs,.row,.toolbar,.card-actions,.quick-actions,.booking-copy-actions,.extra-result-actions){flex-wrap:wrap!important;gap:8px!important}
+ html[data-sgn-ui=pickup] #cards :is(.sgn-copy,.sgn-contact) :is(button,a):not([hidden]),
+ html[data-sgn-ui=pickup] #cards a.sgn-order-link:not([hidden]){min-height:44px!important;min-width:44px!important;height:auto!important;padding:6px 8px!important;box-sizing:border-box!important;line-height:1.25!important}
+ html[data-sgn-ui=pickup] #cards a.sgn-order-link:not([hidden]){display:inline-flex!important;align-items:center;justify-content:center}
+ html[data-sgn-ui=lists] #dkImport .photo-mini:not([hidden]){min-width:44px!important;min-height:44px!important;height:auto!important;box-sizing:border-box!important}
+ html[data-sgn-ui=booking] :is(.booking-copy-actions,.saved-contact-cell,.extra-result-actions) :is(button,a):not([hidden]){min-height:44px!important;min-width:44px!important;height:auto!important;box-sizing:border-box!important;padding:8px 10px!important}
+ html[data-sgn-ui=booking] .saved-contact-cell a:not([hidden]){vertical-align:middle;align-content:center}
+ html[data-sgn-ui=schedule] #schedule select[data-day]{min-height:44px!important;min-width:56px!important}
+ html[data-sgn-ui=schedule] #schedule :is(th,td):first-child{max-width: min(36vw,160px)!important}
+ html[data-sgn-ui=accounts] .staff-table :is(button,select):not([hidden]){min-height:44px!important}
+ html[data-sgn-ui=reports] #domTabs button:not([hidden]){min-height:44px!important;flex:1 1 130px}
+ html[data-sgn-ui=weekly] :is(button,.pick):not([hidden]){min-height:44px!important}
+ html[data-sgn-ui=overtime] .scroll td :is(button,input,select):not([hidden]){min-height:44px!important}
+ html[data-sgn-ui=overtime] .top a{min-width:44px;min-height:44px}
+ html[data-sgn-ui=qfb] :is(nav,.tools,.row,.tabs,.zone) button:not([hidden]){min-height:44px!important}
+ html[data-sgn-ui=agent] :is(button,#agentLogin):not([hidden]){min-height:44px!important}
+ html[data-sgn-ui=bootstrap] main button{min-height:44px!important}
+ html[data-sgn-ui] dialog{max-height:90vh!important;max-height:90dvh!important;overflow:auto!important}
+}
+@media(max-width:480px){
+ html[data-sgn-ui=overtime] .grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,136px),1fr))!important;gap:10px!important}
+ html[data-sgn-ui=booking] .workspace-switcher{gap:6px!important}
+ html[data-sgn-ui=accounts] .ops-nav button{flex:1 1 120px}
+ html[data-sgn-ui=preview] .kpis{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+ html[data-sgn-ui=preview] .kpi{padding:12px!important}
+}
+}
+}

@@ -406,8 +406,8 @@ html body .sgn-guide>p{margin:4px 0;line-height:1.5}
  html body #aiMain .ai-header p{margin:0;font-size:13px}
 }
 </style><link rel="stylesheet" href="assets/css/sgn-menu-v2.css"><style id="menu-default-closed">html body #ftApp:not(.ft-mobile-open) #ftSidebar{display:none!important}
-html body #ftApp:not(.ft-mobile-open) .ft-main{margin-left:0!important;width:100%!important;max-width:100%!important}</style><script defer src="sgn-mobile.js?v=20261222b"></script><link rel="stylesheet" href="assets/css/operations.css?v=2">
-<script defer src="assets/js/operations.js?v=2"></script>
+html body #ftApp:not(.ft-mobile-open) .ft-main{margin-left:0!important;width:100%!important;max-width:100%!important}</style><script defer src="sgn-mobile.js?v=20261222b"></script><link rel="stylesheet" href="assets/css/operations.css?v=20261227-impeccable3">
+<script defer src="assets/js/operations.js?v=20261227-impeccable3"></script>
 <link rel="stylesheet" href="assets/css/sgn-operations.css?v=20261227-operations1">
 </head>
 <body>
@@ -432,7 +432,7 @@ html body #ftApp:not(.ft-mobile-open) .ft-main{margin-left:0!important;width:100
 <div class="ft-main" id="ftMain">
 <header class="ft-topbar"><button class="ft-menu-toggle" id="ftMenuToggle" type="button" aria-label="Mở hoặc đóng menu" aria-controls="ftSidebar" aria-expanded="false"><span></span><span></span><span></span></button><div class="ft-top-context"><small>FAST TRACK SGN / OPERATIONS</small><b>Làm Danh Sách</b></div><div class="ft-top-spacer"></div><span class="who" id="who"></span><button class="secondary" id="logout">Đăng xuất</button></header>
 <div class="ft-content">
-<section id="loginRequired" class="panel" hidden><h2>Đăng nhập nhân viên</h2><a id="mainLogin" href="index.html?next=ung-don-khach.html">Đăng nhập tại trang chính</a><p class="sub">Dùng tên đăng nhập và PIN được Quản lý/Quản trị viên cấp.</p><form id="loginForm"><div class="dialog-grid"><div class="field"><label>Tên đăng nhập</label><input id="loginUsername" autocomplete="username" required></div><div class="field"><label>PIN 4 chữ số</label><input id="loginPin" type="password" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" autocomplete="current-password" required></div></div><div class="actions"><button id="loginBtn" type="submit">Đăng nhập</button></div><div id="loginMessage" role="status"></div></form></section>
+<section id="loginRequired" class="panel" hidden><h2>Đăng nhập nhân viên</h2><a id="mainLogin" href="index.html?next=ung-don-khach.html">Đăng nhập tại trang chính</a><p class="sub">Dùng tên đăng nhập và PIN được Quản lý/Quản trị viên cấp.</p><form id="loginForm"><div class="dialog-grid"><div class="field"><label for="loginUsername">Tên đăng nhập</label><input id="loginUsername" autocomplete="username" required></div><div class="field"><label for="loginPin">PIN 4 chữ số</label><input id="loginPin" type="password" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" autocomplete="current-password" required></div></div><div class="actions"><button id="loginBtn" type="submit">Đăng nhập</button></div><div id="loginMessage" role="status"></div></form></section>
 <section id="appLoading" class="panel" hidden style="color:#21283c;background:#f7f8f4;padding:18px">
   <div id="appLoadingMessage" role="status">Đang mở ứng dụng đón khách…</div>
   <button id="appRetry" type="button" hidden>Thử lại</button>
@@ -440,8 +440,8 @@ html body #ftApp:not(.ft-mobile-open) .ft-main{margin-left:0!important;width:100
 
 <nav class="pickup-main-tabs" role="tablist"><button type="button" role="tab" id="pickupListTab" aria-selected="true">DANH SÁCH</button><button type="button" role="tab" id="pickupSetupTab" aria-selected="false">BỘ LỌC</button><button type="button" id="refresh" aria-label="Cập nhật danh sách" title="Cập nhật danh sách">↻</button></nav><div id="pickupSetupPane" hidden><section class="panel"><details class="pickup-panel-toggle" open><summary>Bộ lọc</summary><div class="pickup-panel-content">
 <div class="toolbar pickup-toolbar">
-<div class="field"><label>Ngày phục vụ</label><div class="pickup-date"><input id="dateFilter" type="date"><span id="pickupDateText" aria-hidden="true"></span></div></div>
-<div class="field"><label>Tìm khách / chuyến bay / order</label><input id="search" type="search" enterkeyhint="search" placeholder="Nhập từ khóa…"></div>
+<div class="field"><label for="dateFilter">Ngày phục vụ</label><div class="pickup-date"><input id="dateFilter" type="date"><span id="pickupDateText" aria-hidden="true"></span></div></div>
+<div class="field"><label for="search">Tìm khách / chuyến bay / order</label><input id="search" type="search" enterkeyhint="search" placeholder="Nhập từ khóa…"></div>
 <div class="pickup-filters"><div class="pickup-filter-grid"><div class="field"><label for="statusFilter">Trạng thái</label><button type="button" class="multi-trigger" id="statusFilter" aria-haspopup="dialog"><span>Tất cả</span></button></div>
 <div class="field"><label for="staffFilter">NV phụ trách</label><button type="button" class="multi-trigger" id="staffFilter" aria-haspopup="dialog"><span>Tất cả</span></button></div>
 <div class="field"><label for="agencyFilter">Đối tác</label><button type="button" class="multi-trigger" id="agencyFilter" aria-haspopup="dialog"><span>Tất cả</span></button></div>
