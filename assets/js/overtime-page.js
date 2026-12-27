@@ -1,4 +1,4 @@
-import {SHIFTS,normalize,dayValue,dayText,timeValue,dateValue,clock,manualInterval,attendanceIntervals,dayGroups,datesFor,rangeLabel,selectBookings,parseCSV} from './overtime-core.js';
+import {normalize,dayValue,dayText,timeValue,dateValue,clock,manualInterval,attendanceIntervals,dayGroups,datesFor,rangeLabel,selectBookings,parseCSV} from './overtime-core.js?v=2';
 import {readXlsx} from './overtime-xlsx.js';
 import {createWord,zipFiles} from './overtime-word.js';
 const $=id=>document.getElementById(id),sessionKey='fasttrack_staff_pin_session_v1',base='https://xyhvgttywjleirsiabve.supabase.co/functions/v1/',key='sb_publishable_mM4JKOVatzvH8dfNHA92lw_s1Z-OMrP';
@@ -36,10 +36,14 @@ function buttons(){$('loadBookings').disabled=locked()||!dayGroups(intervals).so
 function mode(manual){$('manualMode').hidden=!manual;$('importMode').hidden=manual;$('manualTab').setAttribute('aria-selected',String(manual));$('importTab').setAttribute('aria-selected',String(!manual))}
 $('manualTab').onclick=()=>mode(true);$('importTab').onclick=()=>mode(false);
 $('workDate').value=today();
-$('add').onclick=()=>{try{if(locked())return;const row=manualInterval($('workDate').value,$('start').value,$('end').value);setIntervals([...intervals,row]);$('start').value='';$('end').value=''}catch(e){status(e.message,'bad')}};
+if($('entryKind'))$('entryKind').onchange=()=>{const direct=$('entryKind').value==='direct';$('fromLabel').textContent=direct?'Tăng ca từ':'Giờ vào';$('toLabel').textContent=direct?'Tăng ca đến':'Giờ ra';$('start').value=$('end').value='';$('rule').hidden=direct;};
+$('add').onclick=()=>{try{if(locked())return;const args=[$('workDate').value,$('start').value,$('end').value];
+const rows=$('entryKind')?.value==='attendance'?attendanceIntervals(...args):[manualInterval(...args)];
+if(!rows.length)return status('Chưa phát sinh tăng ca sau 8 giờ làm việc.','warn');
+setIntervals([...intervals,...rows]);status('Đã thêm khoảng tăng ca '+rangeLabel(rows[0]));$('start').value='';$('end').value=''}catch(e){status(e.message,'bad')}};
 $('clear').onclick=()=>{if(!locked()&&confirm('Xóa các khoảng tăng ca đang nhập?'))setIntervals([])};
 function saveBytes(bytes,name,type){const url=URL.createObjectURL(new Blob([bytes],{type})),a=elem('a');a.href=url;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000)}
-$('sample').onclick=()=>{const d=today().split('-').reverse().join('/');saveBytes('\ufeffNgày,Ca,Giờ vào,Giờ ra,Họ và tên\r\n'+d+',A0,04:30,14:00,Nhân viên mẫu\r\n','Cham-cong-mau.csv','text/csv;charset=utf-8')};
+$('sample').onclick=()=>{const d=today().split('-').reverse().join('/');saveBytes('\ufeffNgày,Giờ vào,Giờ ra,Họ và tên\r\n'+d+',04:50,14:00,Nhân viên mẫu\r\n','Cham-cong-mau.csv','text/csv;charset=utf-8')};
 const headerPatterns={
  date:/^(ngay|date|ngay lam viec|ngay cham cong|ngay cong)$/,
  shift:/^(ca|ca lam|ca lam viec|shift|ma ca)$/,
@@ -49,7 +53,7 @@ const headerPatterns={
  otEnd:/^(den gio|ket thuc|gio ket thuc|tang ca den|ot end|gio tang ca den|gio ra)$/,
  staff:/^(ho va ten|ho ten|ten nhan vien|nhan vien|ten|staff|employee|full name|name)$/
 };
-function fieldSpecs(){return $('importKind').value==='attendance'?[['date','Ngày'],['shift','Ca làm việc (hoặc dùng Xếp lịch)'],['start','Giờ vào thực tế'],['end','Giờ ra thực tế'],['staff','Họ tên (nếu có)']]:[['date','Ngày'],['otStart','Tăng ca từ'],['otEnd','Tăng ca đến'],['staff','Họ tên (nếu có)']]}
+function fieldSpecs(){return $('importKind').value==='attendance'?[['date','Ngày'],['start','Giờ vào thực tế'],['end','Giờ ra thực tế'],['staff','Họ tên (nếu có)']]:[['date','Ngày'],['otStart','Tăng ca từ'],['otEnd','Tăng ca đến'],['staff','Họ tên (nếu có)']]}
 function rowHeader(){return Math.max(0,Math.min(99,(Number($('headerRow').value)||1)-1))}
 function updateMapping(){
  const hdr=importRows[rowHeader()]||[];const width=Math.min(250,Math.max(0,hdr.length,...importRows.slice(rowHeader()+1,rowHeader()+8).map(r=>r.length)));
@@ -89,9 +93,6 @@ $('file').onchange=async()=>{
  }catch(e){importStatus(e.message)}
 };
 $('worksheet').onchange=selectSheet;$('headerRow').onchange=updateMapping;$('importKind').onchange=updateMapping;
-function localShift(date,name){
- try{const s=JSON.parse(localStorage.getItem('ftsgn_fresh_scheduler_v1')||'null');if(s?.month!==date.slice(0,7))return '';const match=s.employees.map((e,i)=>({n:normalize(e.name),i})).filter(e=>e.n===normalize(name)||normalize(name).endsWith(' '+e.n));return match.length===1?s.schedule?.[Number(date.slice(-2))]?.[match[0].i]||'':''}catch{return ''}
-}
 $('importConfirm').onclick=()=>{
  if(locked())return;
  const attendance=$('importKind').value==='attendance',required=attendance?['date','start','end']:['date','otStart','otEnd'];
@@ -111,9 +112,7 @@ $('importConfirm').onclick=()=>{
    const date=dateValue(mapped(row,'date'),workbook.date1904);if(!date)throw Error('Ngày không hợp lệ.');
    let ranges;
    if(attendance){
-    const shift=String(mapped(row,'shift')??'').trim()||localShift(date,filter||$('staffName').value);
-    if(/^(OFF|P)$/i.test(shift))throw Error('Ngày OFF/P cần nhập tăng ca thủ công.');
-    ranges=attendanceIntervals(date,shift,mapped(row,'start'),mapped(row,'end'));
+    ranges=attendanceIntervals(date,mapped(row,'start'),mapped(row,'end'));
    }else ranges=[manualInterval(date,mapped(row,'otStart'),mapped(row,'otEnd'))];
    next.push(...ranges);if(!ranges.length)noExtra++;
   }catch(e){issues.push('Dòng '+(rowHeader()+i+2)+': '+e.message)}
