@@ -661,7 +661,7 @@ html body #ftApp:not(.ft-mobile-open) .ft-main{margin-left:0!important;width:100
 <div id="results"></div>
 <div id="skippedBookings"></div>
 <div id="reviews"></div>
-<section id="savedReviewArchive" class="panel" hidden><div class="topline archive-nav"><h2>ĐỐI SOÁT</h2><a class="linkbtn secondary" href="soan-booking.html">← Quay lại Soạn Booking</a></div><details class="sgn-guide"><summary>Lưu và đồng bộ lịch sử</summary><p class="hint">Lịch sử được đồng bộ riêng tư theo tài khoản; dùng cùng tên đăng nhập trên điện thoại và máy tính. Xóa dữ liệu nhập không ảnh hưởng lịch sử.</p></details><div class="controls saved-archive-filters"><div><label for="savedDateFilter">Lọc theo ngày bay</label><input id="savedDateFilter" type="date" style="padding:9px;border:1px solid #c9cbd2;border-radius:8px"></div><div><label for="savedPartnerFilter">Lọc theo đối tác</label><select id="savedPartnerFilter" style="padding:9px;border:1px solid #c9cbd2;border-radius:8px;min-width:170px"><option value="__ALL__">Tất cả đối tác</option></select></div><div><label for="savedDirectionFilter">Lọc theo loại dịch vụ</label><select id="savedDirectionFilter" style="padding:9px;border:1px solid #c9cbd2;border-radius:8px;min-width:150px"><option value="ALL">ĐÓN + TIỄN</option><option value="ARRIVAL">ĐÓN</option><option value="DEPARTURE">TIỄN</option></select></div><button type="button" class="secondary" id="clearSavedDate">Bỏ lọc ngày</button><button type="button" class="ghost" id="clearSavedArchive">Xóa toàn bộ lịch sử</button></div><div id="savedReviewTables"></div><div id="savedDailySummary"></div><div id="fullHistory" hidden><input id="historySearch" aria-label="Tìm lịch sử booking" type="search" enterkeyhint="search" placeholder="Tìm mã order, tên khách, chuyến bay, SĐT..." style="width:100%;box-sizing:border-box"><div id="historyCards"></div></div></section>
+<section id="savedReviewArchive" class="panel" hidden><div class="topline archive-nav"><h2>ĐỐI SOÁT</h2><a class="linkbtn secondary" href="soan-booking.html">← Quay lại Soạn Booking</a></div><details class="sgn-guide"><summary>Lưu và đồng bộ lịch sử</summary><p class="hint">Lịch sử được đồng bộ riêng tư theo tài khoản; dùng cùng tên đăng nhập trên điện thoại và máy tính. Xóa dữ liệu nhập không ảnh hưởng lịch sử.</p></details><p class="hint">Lịch sử tự xóa sau 48 giờ kể từ lần lưu hoặc cập nhật gần nhất.</p><div class="controls saved-archive-filters"><div><label for="savedDateFilter">Lọc theo ngày bay</label><input id="savedDateFilter" type="date" style="padding:9px;border:1px solid #c9cbd2;border-radius:8px"></div><div><label for="savedPartnerFilter">Lọc theo đối tác</label><select id="savedPartnerFilter" style="padding:9px;border:1px solid #c9cbd2;border-radius:8px;min-width:170px"><option value="__ALL__">Tất cả đối tác</option></select></div><div><label for="savedDirectionFilter">Lọc theo loại dịch vụ</label><select id="savedDirectionFilter" style="padding:9px;border:1px solid #c9cbd2;border-radius:8px;min-width:150px"><option value="ALL">ĐÓN + TIỄN</option><option value="ARRIVAL">ĐÓN</option><option value="DEPARTURE">TIỄN</option></select></div><button type="button" class="secondary" id="clearSavedDate">Bỏ lọc ngày</button><button type="button" class="ghost" id="clearSavedArchive">Xóa toàn bộ lịch sử</button></div><div id="savedReviewTables"></div><div id="savedDailySummary"></div><div id="fullHistory" hidden><input id="historySearch" aria-label="Tìm lịch sử booking" type="search" enterkeyhint="search" placeholder="Tìm mã order, tên khách, chuyến bay, SĐT..." style="width:100%;box-sizing:border-box"><div id="historyCards"></div></div></section>
 </main>
 </div></div></div>
 
@@ -1280,8 +1280,12 @@ function renderReviewTables(){
 const SAVED_REVIEW_KEY="fasttrack_sgn_saved_review_history_v1";
 let savedReviewItems=[];
 function savedReviewKey(x){if(x.order)return "order|"+x.order;const names=Array.isArray(x.names)?x.names.join(","):(x.names||"");return [x.dir||"",x.date||"",x.order||"",x.flight||"",x.order?"":names].join("|");}
-function dedupeSavedReviews(items){const map=new Map();(Array.isArray(items)?items:[]).forEach(x=>{if(!x||(!x.sub&&!skipDomesticArrival(x)))return;const key=savedReviewKey(x);map.set(key,{...x,key});});return [...map.values()].sort((a,b)=>dateToIso(b.date).localeCompare(dateToIso(a.date)));}
-function loadSavedReview(){try{const v=JSON.parse(localStorage.getItem(SAVED_REVIEW_KEY)||"[]");const source=Array.isArray(v)?v:[];savedReviewItems=dedupeSavedReviews(source);if(savedReviewItems.length!==source.length)persistSavedReview();}catch(e){savedReviewItems=[];}}
+function composerExpired(item){
+ const time=typeof item?.savedAt==="number"?item.savedAt:Date.parse(item?.savedAt);
+ return Number.isFinite(time)&&time<=Date.now()-48*3600000;
+}
+function dedupeSavedReviews(items){const map=new Map();(Array.isArray(items)?items:[]).forEach(x=>{if(!x||composerExpired(x)||(!x.sub&&!skipDomesticArrival(x)))return;const key=savedReviewKey(x);map.set(key,{...x,key});});return [...map.values()].sort((a,b)=>dateToIso(b.date).localeCompare(dateToIso(a.date)));}
+function loadSavedReview(){try{const v=JSON.parse(localStorage.getItem(SAVED_REVIEW_KEY)||"[]");const source=Array.isArray(v)?v:[];savedReviewItems=dedupeSavedReviews(source);if(savedReviewItems.length!==source.length)localStorage.setItem(SAVED_REVIEW_KEY,JSON.stringify(savedReviewItems));}catch(e){savedReviewItems=[];}}
 function persistSavedReview(){try{window.queueReviewChanges?.(savedReviewItems);localStorage.setItem(SAVED_REVIEW_KEY,JSON.stringify(savedReviewItems));if(typeof window.scheduleCloudSync==="function")window.scheduleCloudSync();}catch(e){toast("Không thể lưu lịch sử: bộ nhớ trình duyệt có thể đã đầy hoặc bị chặn.",false);}}
 function dateToIso(v){const m=String(v||"").match(/^(\d{2})\/(\d{2})\/(\d{4})$/);return m?m[3]+"-"+m[2]+"-"+m[1]:"";}
 function saveReviewItems(items){loadSavedReview();const map=new Map(savedReviewItems.map(x=>[savedReviewKey(x),{...x,key:savedReviewKey(x)}]));items.filter(x=>x.sub||skipDomesticArrival(x)).forEach(x=>{const key=savedReviewKey(x);map.set(key,{...x,key,reviewCompleted:map.get(key)?.reviewCompleted===true,savedAt:new Date().toISOString()});});savedReviewItems=dedupeSavedReviews([...map.values()]);persistSavedReview();renderSavedReviewArchive();}
@@ -1557,7 +1561,7 @@ if(!archiveView)["raw","staffProfile","staff","phone","hotline"].forEach(id=>{
  const el=$(id);
  if(el){el.addEventListener("input",saveBookingSession);el.addEventListener("change",saveBookingSession);}
 });
-if(!archiveView)window.addEventListener("pagehide",saveBookingSession);
+
 
 </script>
 
@@ -1582,6 +1586,7 @@ async function api(action,payload={},token=null,endpoint=PIN_API){
 function localSnapshot(){
  let session=null;try{session=JSON.parse(sessionStorage.getItem(BOOKING_SESSION_KEY)||"null");}catch(e){}
  let reviews=[];try{const parsed=JSON.parse(localStorage.getItem(SAVED_REVIEW_KEY)||"[]");reviews=Array.isArray(parsed)?parsed:[];}catch(e){}
+ if(composerExpired(session)){sessionStorage.removeItem(BOOKING_SESSION_KEY);session=null;}
  return {bookingSession:session,reviewItems:reviews};
 }
 function mergeReviews(remote,local){
@@ -1594,7 +1599,7 @@ function mergeReviews(remote,local){
  return dedupeSavedReviews([...map.values()]);
 }
 function applyState(state){
- const session=state?.bookingSession||null;
+ const session=composerExpired(state?.bookingSession)?null:state?.bookingSession||null;
  if(session)sessionStorage.setItem(BOOKING_SESSION_KEY,JSON.stringify(session));
  else sessionStorage.removeItem(BOOKING_SESSION_KEY);
  savedReviewItems=Array.isArray(state?.reviewItems)?dedupeSavedReviews(state.reviewItems):[];
@@ -1636,7 +1641,10 @@ function selectAccountStaff(profile, username){
 }
 const pendingKey=()=>SAVED_REVIEW_KEY+".pending."+activeUser;
 function pendingRows(){
- return JSON.parse(localStorage.getItem(pendingKey())||"[]");
+ const rows=JSON.parse(localStorage.getItem(pendingKey())||"[]");
+ const kept=rows.filter(x=>!composerExpired(x));
+ if(kept.length!==rows.length)putPending(kept);
+ return kept;
 }
 function putPending(rows){
  if(rows.length)localStorage.setItem(pendingKey(),JSON.stringify(rows));
@@ -1713,6 +1721,16 @@ async function writeCloudState(){
 }
 function scheduleCloudSync(){if(!cloudReady||!activeUser)return;clearTimeout(syncTimer);syncTimer=setTimeout(()=>writeCloudState(),900);}
 window.scheduleCloudSync=scheduleCloudSync;
+function cleanComposerHistory(){
+ if(!cloudReady||!activeUser||getStoredToken()?.username!==activeUser)return;
+ pendingRows();
+ const snapshot=localSnapshot();
+ if(snapshot.reviewItems.some(composerExpired)||savedReviewItems.some(composerExpired)){
+  loadSavedReview();renderSavedReviewArchive();
+ }
+}
+setInterval(cleanComposerHistory,60000);
+window.addEventListener("focus",cleanComposerHistory);
 window.addEventListener("online",scheduleCloudSync);
 document.addEventListener("visibilitychange",()=>{
  if(document.hidden&&cloudReady&&activeUser&&pendingRows().length){
