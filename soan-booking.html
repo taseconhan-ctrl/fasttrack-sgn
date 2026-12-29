@@ -1282,7 +1282,7 @@ let savedReviewItems=[];
 function savedReviewKey(x){if(x.order)return "order|"+x.order;const names=Array.isArray(x.names)?x.names.join(","):(x.names||"");return [x.dir||"",x.date||"",x.order||"",x.flight||"",x.order?"":names].join("|");}
 function dedupeSavedReviews(items){const map=new Map();(Array.isArray(items)?items:[]).forEach(x=>{if(!x||(!x.sub&&!skipDomesticArrival(x)))return;const key=savedReviewKey(x);map.set(key,{...x,key});});return [...map.values()].sort((a,b)=>dateToIso(b.date).localeCompare(dateToIso(a.date)));}
 function loadSavedReview(){try{const v=JSON.parse(localStorage.getItem(SAVED_REVIEW_KEY)||"[]");const source=Array.isArray(v)?v:[];savedReviewItems=dedupeSavedReviews(source);if(savedReviewItems.length!==source.length)persistSavedReview();}catch(e){savedReviewItems=[];}}
-function persistSavedReview(){try{localStorage.setItem(SAVED_REVIEW_KEY,JSON.stringify(savedReviewItems));if(typeof window.scheduleCloudSync==="function")window.scheduleCloudSync();}catch(e){toast("Không thể lưu lịch sử: bộ nhớ trình duyệt có thể đã đầy hoặc bị chặn.",false);}}
+function persistSavedReview(){try{window.queueReviewChanges?.(savedReviewItems);localStorage.setItem(SAVED_REVIEW_KEY,JSON.stringify(savedReviewItems));if(typeof window.scheduleCloudSync==="function")window.scheduleCloudSync();}catch(e){toast("Không thể lưu lịch sử: bộ nhớ trình duyệt có thể đã đầy hoặc bị chặn.",false);}}
 function dateToIso(v){const m=String(v||"").match(/^(\d{2})\/(\d{2})\/(\d{4})$/);return m?m[3]+"-"+m[2]+"-"+m[1]:"";}
 function saveReviewItems(items){loadSavedReview();const map=new Map(savedReviewItems.map(x=>[savedReviewKey(x),{...x,key:savedReviewKey(x)}]));items.filter(x=>x.sub||skipDomesticArrival(x)).forEach(x=>{const key=savedReviewKey(x);map.set(key,{...x,key,reviewCompleted:map.get(key)?.reviewCompleted===true,savedAt:new Date().toISOString()});});savedReviewItems=dedupeSavedReviews([...map.values()]);persistSavedReview();renderSavedReviewArchive();}
 function savedContactCell(x){
@@ -1467,7 +1467,7 @@ function renderSkippedBookings(items,all){
  }).join("");
  return `<section class="panel"><div class="topline"><h2>BOOKING BỊ BỎ QUA (${items.length})</h2><span class="pill bad">Có lý do cho từng booking</span></div><p class="hint">Chỉ những booking đã có nhân viên nhận việc mới bị bỏ qua khi không tích tùy chọn. Bấm “Soạn booking này” nếu cần xử lý riêng.</p>${rows}</section>`;
 }
-function run(){
+function run(restoring=false){
  if(!$("staff").value.trim()){ $("status").textContent="Vui lòng chọn nhân viên trước khi soạn booking.";return; }
  const includeAssigned=$("includeAssigned").checked;
  const raw=$("raw").value;
@@ -1488,7 +1488,7 @@ function run(){
  $("summary").classList.remove("hidden");
  processedBookings=kept;
  allBookingsCache=made;
- saveReviewItems(kept);
+ if(restoring!==true){saveReviewItems(kept);saveBookingSession();}
  const partners=[...new Set(made.map(x=>x.agency||"Chưa rõ đối tác"))].sort((a,b)=>a.localeCompare(b,"vi"));
  $("summary").innerHTML=`<details class="booking-summary-collapse"><summary>TỔNG HỢP KẾT QUẢ</summary><div class="booking-summary-content"><div class="grid"><div class="kv"><small>Tổng booking đọc được</small><b>${made.length}</b></div><div class="kv"><small>Được đưa vào kết quả</small><b>${kept.length}</b></div><div class="kv"><small>Bỏ qua theo bộ lọc</small><b>${skipped.length}</b></div><div class="kv"><small>Đón / Tiễn</small><b>${kept.filter(x=>x.dir==="ARRIVAL").length} / ${kept.filter(x=>x.dir==="DEPARTURE").length}</b></div></div>${skipped.length?'<p class="hint">Có '+skipped.length+' booking bị loại khỏi kết quả chính; xem bảng BOOKING BỊ BỎ QUA bên dưới để biết lý do từng booking.</p>':""}
  <div class="controls" style="margin-top:16px;align-items:end"><div><label for="bookingSearch">Tìm tất cả booking</label><input id="bookingSearch" type="search" enterkeyhint="search" placeholder="Tìm mọi booking: mã order / tên / chuyến bay / SĐT / nhân viên..." style="width:min(340px,85vw);max-width:none"><p class="hint"></p></div><div><label for="directionFilter">Loại dịch vụ</label><select id="directionFilter" style="padding:9px;border:1px solid #c9cbd2;border-radius:8px"><option value="ALL">ĐÓN + TIỄN</option><option value="ARRIVAL">ĐÓN</option><option value="DEPARTURE">TIỄN</option></select></div><div><label for="staffAssignmentFilter">Nhân viên nhận việc</label><select id="staffAssignmentFilter" style="padding:9px;border:1px solid #c9cbd2;border-radius:8px"><option value="DEFAULT">Theo điều kiện soạn mặc định</option><option value="ASSIGNED">Đã có nhân viên nhận</option><option value="UNASSIGNED">Chưa có nhân viên nhận</option><option value="ALL">Tất cả booking đã dán</option></select></div><div><label for="dateFilter">Ngày bay</label><input id="dateFilter" type="date" style="padding:8px;border:1px solid #c9cbd2;border-radius:8px"></div><div><label for="partnerFilter">Đối tác</label><select id="partnerFilter" style="min-width:180px;padding:9px;border:1px solid #c9cbd2;border-radius:8px"><option value="__ALL__">Tất cả (${made.length})</option>${partners.map(p=>`<option value="${esc(p)}">${esc(p)} (${made.filter(x=>(x.agency||"Chưa rõ đối tác")===p).length})</option>`).join("")}</select></div><span id="filterCount" class="hint"></span></div></div></details>`;
@@ -1499,12 +1499,12 @@ function run(){
  $("bookingSearch").addEventListener("input",sgnFrame(renderFilteredBookings));
  $("status").textContent="";
  $("status").className="status good";
- if(made.length)window.FTActivity?.record("soan_booking",{kind:"phan_tich"});
+ if(restoring!==true&&made.length)window.FTActivity?.record("soan_booking",{kind:"phan_tich"});
 }
 $("run").addEventListener("click",run);
 $("includeAssigned").addEventListener("change",saveBookingSession);
-$("savedDateFilter").addEventListener("change",()=>{renderSavedReviewArchive();window.FTActivity?.record("doi_soat",{kind:"tra_cuu",minIntervalMs:30000});});$("savedReviewTables").addEventListener("click",e=>{const btn=e.target.closest(".saved-review-toggle");if(!btn)return;const item=savedReviewItems.find(x=>(x.key||savedReviewKey(x))===btn.dataset.savedKey);if(!item)return;item.reviewCompleted=!item.reviewCompleted;persistSavedReview();const row=btn.closest("tr");row.classList.toggle("saved-review-completed",item.reviewCompleted);btn.textContent=item.reviewCompleted?"Hoàn tác":"Hoàn thành";btn.setAttribute("aria-pressed",String(item.reviewCompleted));});
-$("savedReviewTables").addEventListener("change",e=>{const input=e.target.closest(".saved-estimated-arrival");if(!input)return;const item=savedReviewItems.find(x=>(x.key||savedReviewKey(x))===input.dataset.savedKey);if(!item)return;item.estimatedArrival=input.value;
+$("savedDateFilter").addEventListener("change",()=>{renderSavedReviewArchive();window.FTActivity?.record("doi_soat",{kind:"tra_cuu",minIntervalMs:30000});});$("savedReviewTables").addEventListener("click",e=>{const btn=e.target.closest(".saved-review-toggle");if(!btn)return;const item=savedReviewItems.find(x=>(x.key||savedReviewKey(x))===btn.dataset.savedKey);if(!item)return;item.reviewCompleted=!item.reviewCompleted;item.savedAt=new Date().toISOString();persistSavedReview();const row=btn.closest("tr");row.classList.toggle("saved-review-completed",item.reviewCompleted);btn.textContent=item.reviewCompleted?"Hoàn tác":"Hoàn thành";btn.setAttribute("aria-pressed",String(item.reviewCompleted));});
+$("savedReviewTables").addEventListener("change",e=>{const input=e.target.closest(".saved-estimated-arrival");if(!input)return;const item=savedReviewItems.find(x=>(x.key||savedReviewKey(x))===input.dataset.savedKey);if(!item)return;item.estimatedArrival=input.value;item.savedAt=new Date().toISOString();
  for(const b of allBookingsCache)if(savedReviewKey(b)===input.dataset.savedKey)b.estimatedArrival=input.value;
  persistSavedReview();if(!historyView&&processedBookings.length)renderFilteredBookings();window.FTActivity?.record("doi_soat",{kind:"gio_du_kien"});toast("Đã lưu giờ dự kiến đến sân bay.");});
 $("savedPartnerFilter").addEventListener("change",()=>{renderSavedReviewArchive();window.FTActivity?.record("doi_soat",{kind:"tra_cuu",minIntervalMs:30000});});$("savedDirectionFilter").addEventListener("change",()=>{renderSavedReviewArchive();window.FTActivity?.record("doi_soat",{kind:"tra_cuu",minIntervalMs:30000});});
@@ -1604,7 +1604,7 @@ function applyState(state){
   $("raw").value=session.raw;
   if(session.hotline)$("hotline").value=session.hotline;
   $("includeAssigned").checked=!!session.includeAssigned;
-  run();
+  run(true);
   $("status").textContent="";
   $("status").className="status good";
  }else if(!archiveView&&$("raw")){
@@ -1634,6 +1634,26 @@ function selectAccountStaff(profile, username){
  applyStaffProfile();
  if(!$("staff").value)$("staff").value=fullName.normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/Đ/g,"D").replace(/đ/g,"d");
 }
+const pendingKey=()=>SAVED_REVIEW_KEY+".pending."+activeUser;
+function pendingRows(){
+ return JSON.parse(localStorage.getItem(pendingKey())||"[]");
+}
+function putPending(rows){
+ if(rows.length)localStorage.setItem(pendingKey(),JSON.stringify(rows));
+ else localStorage.removeItem(pendingKey());
+}
+window.queueReviewChanges=rows=>{
+ if(!activeUser)return;
+ if(getStoredToken()?.username!==activeUser)throw new Error("Tài khoản đã thay đổi");
+ const old=new Map(localSnapshot().reviewItems.map(x=>[savedReviewKey(x),x.savedAt]));
+ const keys=new Set(rows.map(savedReviewKey));
+ const changed=rows.filter(x=>old.get(savedReviewKey(x))!==x.savedAt);
+ putPending(mergeReviews(pendingRows().filter(x=>keys.has(savedReviewKey(x))),changed));
+};
+function acknowledge(sent){
+ const versions=new Map(sent.map(x=>[savedReviewKey(x),x.savedAt]));
+ putPending(pendingRows().filter(x=>!versions.has(savedReviewKey(x))||versions.get(savedReviewKey(x))!==x.savedAt));
+}
 async function restoreCloudState(username,state,profile){
  if(!archiveView){
   bookingAccount=username;
@@ -1645,9 +1665,10 @@ async function restoreCloudState(username,state,profile){
  }
  showAuthenticated(username);
  dragonPassReviewBadgeEnabled=(profile?.username==="nhat.quang");
- applyState(state||{});
+ const pending=pendingRows();
+ applyState({...state,reviewItems:mergeReviews(state?.reviewItems,pending)});
  cloudReady=true;
- if(!archiveView) scheduleCloudSync();
+ if(pending.length) scheduleCloudSync();
 }
 async function writeCloudState(){
  if(!cloudReady||!activeUser)return;
@@ -1657,22 +1678,34 @@ async function writeCloudState(){
   do{
    syncAgain=false;
    const tokenData=getStoredToken();if(!tokenData?.token)throw new Error("Phiên đăng nhập không còn hợp lệ.");
+   if(tokenData.username!==activeUser)throw new Error("Tài khoản đã thay đổi. Vui lòng tải lại trang.");
    const latest=await api("load",{},tokenData.token);
+   if(!activeUser||getStoredToken()?.token!==tokenData.token)return;
+   const sent=pendingRows();
    const local=localSnapshot();
    const remote=latest.state||{};
    const localSession=local.bookingSession,remoteSession=remote.bookingSession;
    let session=localSession||remoteSession||null;
    if(localSession&&remoteSession&&Number(remoteSession.savedAt||0)>Number(localSession.savedAt||0))session=remoteSession;
-   const state={bookingSession:session,reviewItems:mergeReviews(remote.reviewItems,local.reviewItems)};
+   const state={bookingSession:session,reviewItems:mergeReviews(remote.reviewItems,sent)};
    if(session)sessionStorage.setItem(BOOKING_SESSION_KEY,JSON.stringify(session));
    else sessionStorage.removeItem(BOOKING_SESSION_KEY);
    savedReviewItems=state.reviewItems;
    localStorage.setItem(SAVED_REVIEW_KEY,JSON.stringify(savedReviewItems));
-   await api("save",{state},tokenData.token);
+   const result=await api("save",{state},tokenData.token);
+   if(!result.ok)throw new Error("Máy chủ chưa xác nhận lưu.");
+   if(!activeUser||getStoredToken()?.token!==tokenData.token)return;
+   acknowledge(sent);
+   if(pendingRows().length)syncAgain=true;
+   const status=document.getElementById("status");
+   if(status?.textContent.startsWith("Chưa đồng bộ"))status.textContent="Đã đồng bộ lịch sử booking.";
    renderSavedReviewArchive();
   }while(syncAgain);
  }catch(error){
   console.error("Cloud sync failed:",error);
+  if(activeUser&&(!error.status||error.status>=500||error.status===429)){
+   clearTimeout(syncTimer);syncTimer=setTimeout(writeCloudState,30000);
+  }
   const status=document.getElementById("status");
   if(status){status.textContent="Chưa đồng bộ được lên đám mây: "+(error.message||"Lỗi kết nối")+". Dữ liệu trên thiết bị vẫn được giữ.";status.className="status warn";}
   if(error.message.includes("Phiên đăng nhập")||error.message.includes("hết hạn")){cloudReady=false;clearStoredToken();location.replace("index.html?next=soan-booking.html");}
@@ -1680,6 +1713,12 @@ async function writeCloudState(){
 }
 function scheduleCloudSync(){if(!cloudReady||!activeUser)return;clearTimeout(syncTimer);syncTimer=setTimeout(()=>writeCloudState(),900);}
 window.scheduleCloudSync=scheduleCloudSync;
+window.addEventListener("online",scheduleCloudSync);
+document.addEventListener("visibilitychange",()=>{
+ if(document.hidden&&cloudReady&&activeUser&&pendingRows().length){
+  clearTimeout(syncTimer);writeCloudState();
+ }
+});
 document.getElementById("cloudSignOut").addEventListener("click",async()=>{
  const stored=getStoredToken();cloudReady=false;activeUser=null;dragonPassReviewBadgeEnabled=false;clearTimeout(syncTimer);
  if(stored?.token)api("logout",{},stored.token).catch(()=>{});
