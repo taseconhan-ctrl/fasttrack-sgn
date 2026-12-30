@@ -672,6 +672,7 @@ html body #ftApp.ft-collapsed #ftSidebar .ft-brand-mark{width:40px!important;hei
 <style id="ft-english-body-green">html body #ftApp .booking pre.body-content[data-body-lang="en"]{background:#e0f2fe!important;color:#123b60!important;border-color:#bae6fd!important}</style>
 <style id="ft-operations-menu-color">#ftSidebar .ft-operations-toggle,#ftSidebar .ft-operations-toggle[aria-expanded="true"]{background:transparent!important;color:#1e293b!important;box-shadow:none!important;font-weight:400!important}#ftSidebar .ft-operations-toggle:hover{background:#f0f4fb!important;color:#1e293b!important}#ftSidebar .ft-operations-toggle .ft-nav-icon,#ftSidebar .ft-operations-chevron{color:inherit!important}</style>
 <link rel="stylesheet" href="assets/css/operations.css?v=20261227-impeccable3">
+<script src="assets/js/guest-message.js?v=20261230-1"></script>
 <script defer src="assets/js/operations.js?v=20261230-terminal3"></script>
 <link rel="stylesheet" href="assets/css/sgn-operations.css?v=20261230-terminal3">
 </head>
@@ -1039,11 +1040,11 @@ function serviceCode(b){
 }
 function dateLong(b){const m=b.date.match(/^(\d{2})\/(\d{2})\/(\d{4})$/);const month=m&&["January","February","March","April","May","June","July","August","September","October","November","December"][Number(m[2])-1];return month?`${Number(m[1])} ${month} ${m[3]}`:b.date}
 function greeting(b){
- if(b.pax>=5) return "Dear Valued Guests,";
+ if(Math.max(Number(b.pax)||0,b.names.length)>=5) return "Dear Valued Guests,";
  if(!refundEligible(b)) return b.names.length?"Dear "+b.names.join(b.names.length===2?" and ":", ")+",":"Dear Guest,";
  return b.names.length?"Dear Mr./Ms. "+b.names.join(b.names.length===2?" and ":", ")+",":"Dear Mr./Ms.,";
 }
-function signature(staff,phone,hotline){return `Best regards,\n${staff}\nPhone/WhatsApp\nMe: ${phone}\nHotline: ${hotline}`}
+function signature(staff,phone,hotline){return `Best regards,\n${staff}\nHotline: ${hotline}`}
 function refundBody(b,staff,phone,hotline){
  const g=greeting(b),sig=signature(staff,phone,hotline),ref=b.order?`\n\nBooking Reference: ${b.order}`:"";
  return `${g}\n\nThank you for choosing our Fast Track service.${ref}\n\nWe regret to inform you that we currently do not provide Fast Track services for domestic departures, as domestic airport procedures are generally less crowded and less complicated.\n\nTherefore, we kindly ask you to cancel your booking and contact the booking platform or agency to request a refund.\n\nWe sincerely apologize for the inconvenience and appreciate your understanding.\n\n${sig}`;
@@ -1054,11 +1055,8 @@ function bodyEnglish(b,staff,phone,hotline){
  const ref=b.order?`\n\nBooking Reference: ${b.order}`:"";
  const d=refundEligible(b)?b.date:dateLong(b);
  if(direction(b)==="ARRIVAL"){
-  const meeting=isPartner(b)?"I’ll be waiting for you before passport control with a welcome sign.":`Before passport control, please look for the welcome sign shown here: ${WELCOME}`;
+  const meeting=sgnWelcome(b,isPartner(b),false,WELCOME);
   let intro=`${g}\n\nMy name is ${staff}, and I will be assisting you with the Fast Track arrival service for flight ${b.flight} at Tan Son Nhat International Airport on ${d}.\n\n${meeting}`;
-  const special=/vip|full|business class|thương gia/i.test(b.service);
-  const pax=Number(b.pax)||b.names.length;
-  if(!isPartner(b)&&pax>0&&pax<5&&!special) intro+=`\n\nAfter landing, please send me a message so I can assist you. If you cannot find me, please go to the clock area in the center of the immigration hall.`;
   return intro+ref+"\n\n"+sig;
  }
 
@@ -1100,7 +1098,7 @@ function bodyVietnamese(b,staffVN){
   .replace(/\s*\+\s*\d+$/,"").replace(/\s*\/\s*/g," ").trim()).filter(Boolean);
  const guestNames=names.length>1?names.slice(0,-1).join(", ")+" và "+names.at(-1):(names[0]||"");
  const intro=`Em chào ${address}${guestNames?" "+guestNames:""},\n\nEm là ${staffVN}, nhân viên sẽ hỗ trợ mình làm thủ tục cho chuyến bay ${b.flight}, ngày ${b.date} lúc ${b.time}.`;
- if(direction(b)==="ARRIVAL") return `${intro}\n\nEm sẽ đợi ${address} trước khu vực nhập cảnh và cầm biển đón để ${address} dễ nhận ra em ạ.\n\nEm cảm ơn ${address} ạ.`;
+ if(direction(b)==="ARRIVAL") return `${intro}\n\nEm sẽ đợi ${address} trước khu vực nhập cảnh và cầm biển đón để ${address} dễ nhận ra em ạ. Nếu không thấy biển, ${address} nhắn em nhé.\n\nEm cảm ơn ${address} ạ.`;
  if(direction(b)==="DEPARTURE"&&isDomestic(b)) return `${intro}\n\n${opening} cho em hỏi mấy giờ mình đến sân bay và mình có hành lý ký gửi không ạ?\n\nEm cảm ơn ${address}.`;
  return `${intro}\n\n${opening} cho em hỏi mấy giờ mình đến sân bay ạ?\n\nEm cảm ơn ${address}.`;
 }
@@ -1141,7 +1139,7 @@ function buildOne(b,staff,phone,hotline,staffVN){
  const dir=direction(b),agency=normalizeAgency(b.agency);
  const sub=subject(b),en=bodyEnglish({...b,flight:b.flight||"[FLIGHT NUMBER]",date:b.date||"[FLIGHT DATE]"},staff,phone,hotline),vi=(dir&&isPartner(b)&&b.flight&&b.date&&b.time)?bodyVietnamese(b,staffVN):"";
  const intl=internationalPhone(b.phone,b.country),vn=localVNPhone(b.phone);
- const wa=intl&&en?"https://wa.me/"+intl+"?text="+encodeURIComponent(en):"";
+ const wa=intl&&en?sgnWhatsApp(intl,en):"";
  const validEmail=/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(b.email||"");
  const gmailSubject=gmailBookingSubject(b,sub);
  const gm=validEmail&&b.order&&b.flight&&b.date&&en?gmailLink(b.email,gmailSubject,en):"";
@@ -1211,7 +1209,7 @@ function applyMessageEdits(b,edits){
  b.messageEdits=edits;
  Object.assign(b,edits);
  b.reviewSubject=b.order?b.sub.replace(b.order,"").replace(/\s+–\s+–\s+/g," – ").replace(/^ – | – $/g,"").replace(/🛫 – /,"🛫 "):b.sub;
- b.wa=b.intl&&b.en?"https://wa.me/"+b.intl+"?text="+encodeURIComponent(b.en):"";
+ b.wa=b.intl&&b.en?sgnWhatsApp(b.intl,b.en):"";
  b.gm=/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(b.email||"")&&b.order&&b.flight&&b.date&&b.en
    ?gmailLink(b.email,edits.sub||gmailBookingSubject(b,b.sub),b.en):"";
 }
@@ -1264,14 +1262,14 @@ function cardHtml(b,i,cacheIndex){
 
  ${messageCard("sub","Subject",b.sub)}
  ${messageCard("en","Body – English",b.en,b.wa||b.gm,b.wa?"WhatsApp":"Gmail")}
- ${b.vi?messageCard("vi","Body – Tiếng Việt",b.vi,b.zalo||(b.intl?"https://wa.me/"+b.intl+"?text="+encodeURIComponent(b.vi):""),b.zalo?"Zalo":"WhatsApp"):""}
+ ${b.vi?messageCard("vi","Body – Tiếng Việt",b.vi,b.zalo||(b.intl?sgnWhatsApp(b.intl,b.vi):""),b.zalo?"Zalo":"WhatsApp"):""}
  <section class="ft-booking-contact">
    <h3>Liên hệ khách</h3>
    ${links}
    ${!b.email?'<p>Không tạo Gmail vì booking không có email khách.</p>':""}
  </section>
  <div class="ft-booking-more"><button type="button" class="mini secondary booking-fold" data-fold="infoFold-${cacheIndex}" aria-controls="infoFold-${cacheIndex}" aria-expanded="false">Bổ sung ▾</button></div>
- ${refundEligible(b)&&b.refundMessage?`<details class="refund-message"><summary style="cursor:pointer;font-weight:700;padding:10px 12px;color:#a12626">Soạn tin nhắn bảo khách hoàn tiền</summary>${block("TIN NHẮN HOÀN TIỀN",b.refundMessage)}<div class="actions">${copyButton(b.refundMessage,"Copy tin nhắn hoàn tiền","mini secondary")}${b.intl?linkHtml("https://wa.me/"+b.intl+"?text="+encodeURIComponent(b.refundMessage),"WhatsApp hoàn tiền"):""}${/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(b.email||"")&&b.order?linkHtml(gmailLink(b.email,"Domestic Fast Track Service – "+b.order+" – Cancellation and Refund Request",b.refundMessage),"Gmail hoàn tiền"):""}</div></details>`:""}
+ ${refundEligible(b)&&b.refundMessage?`<details class="refund-message"><summary style="cursor:pointer;font-weight:700;padding:10px 12px;color:#a12626">Soạn tin nhắn bảo khách hoàn tiền</summary>${block("TIN NHẮN HOÀN TIỀN",b.refundMessage)}<div class="actions">${copyButton(b.refundMessage,"Copy tin nhắn hoàn tiền","mini secondary")}${b.intl?linkHtml(sgnWhatsApp(b.intl,b.refundMessage),"WhatsApp hoàn tiền"):""}${/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(b.email||"")&&b.order?linkHtml(gmailLink(b.email,"Domestic Fast Track Service – "+b.order+" – Cancellation and Refund Request",b.refundMessage),"Gmail hoàn tiền"):""}</div></details>`:""}
  <div id="infoFold-${cacheIndex}" class="booking-fold-panel" hidden><h3>LIÊN HỆ</h3>
  <div class="kv contact-edit-panel" style="margin:10px 0">
  <b>Bổ sung / chỉnh sửa thông tin booking</b>
@@ -1293,7 +1291,7 @@ function updateBookingContact(index){
  if(phone&&!/^[+\d][\d\s().-]{6,24}$/.test(phone)){toast("Số điện thoại chưa đúng định dạng. Hãy nhập cả mã quốc gia, ví dụ +84...",false);return;}
  const flight=($("editFlight-"+index)?.value??b.flight??"").trim().toUpperCase().replace(/\s/g,""),date=($("editDate-"+index)?.value??b.date??"").trim(),time=($("editTime-"+index)?.value??b.time??"").trim(),names=($("editNames-"+index)?.value??b.names.join(", ")).split(",").map(x=>x.trim()).filter(Boolean),order=($("editOrder-"+index)?.value??b.order??"").trim();if(date&&!/^\d{2}\/\d{2}\/\d{4}$/.test(date)||time&&!/^([01]\d|2[0-3]):[0-5]\d$/.test(time)){toast("Kiểm tra định dạng ngày và giờ.",false);return;}const profile=b.bodyProfile||[$("staff").value,$("phone").value,$("hotline").value,$("staffProfile").value];const updated=buildOne({...b,flight,date,time,names,order,phone,email},...profile);Object.assign(b,updated);
  b.phone=phone;b.email=email;b.intl=internationalPhone(phone,b.country);b.vn=localVNPhone(phone);b.reviewPhone=b.intl?("+"+b.intl):(phone||"Không có số điện thoại");
- b.wa=b.intl&&b.en?"https://wa.me/"+b.intl+"?text="+encodeURIComponent(b.en):"";
+ b.wa=b.intl&&b.en?sgnWhatsApp(b.intl,b.en):"";
  const gmailSubject=gmailBookingSubject(b,b.sub);
  b.gm=email&&b.order&&b.flight&&b.date&&b.en?gmailLink(email,gmailSubject,b.en):"";
  b.zalo=isPartner(b)&&b.vn?"https://zalo.me/"+b.vn:"";
@@ -1350,7 +1348,7 @@ function savedContactCell(x){
  if(intl.startsWith("840"))intl="84"+intl.slice(3);
  const vn=localVNPhone(x.phone||raw)||localVNPhone(intl);
  const links=[];
- if(/^\d{8,15}$/.test(intl))links.push('<a class="saved-contact-wa" href="https://wa.me/'+intl+'" target="_blank" rel="noopener">WhatsApp</a>');
+ if(sgnWhatsApp(intl))links.push('<a class="saved-contact-wa" href="'+sgnWhatsApp(intl)+'" target="_blank" rel="noopener">WhatsApp</a>');
  if(vn)links.push('<a class="saved-contact-zalo" href="https://zalo.me/'+vn+'" target="_blank" rel="noopener">Zalo</a>');
  return '<td class="saved-contact-cell">'+(links.join(" ")||"—")+'</td>';
 }

@@ -176,6 +176,13 @@ try {
   for(const width of [375,390,430,768,1024,1440]){
    const before=await measure(route,width,true),after=await measure(route,width);
    assert.equal(after.styles,1,route+' design stylesheet');
+   if(['goi-y-phan-hoi.html','loc-khach-quoc-noi.html'].includes(route)){
+    const logo=page.locator('.ft-topbar .ops-monogram');
+    assert.equal(await logo.count(),1);
+    assert.equal(await logo.isVisible(),true);
+    assert.equal(await logo.textContent(),'FTSGN');
+    interactions+=3;
+   }
    if(['soan-booking.html','don-khach.html','ung-don-khach.html','quan-ly-tai-khoan.html','fasttrack-ai-agent.html','phieu-tang-ca.html'].includes(route)){
     const header=page.locator('.ft-topbar,header.top,main>header').first();
     assert.equal(await header.evaluate(el=>getComputedStyle(el).backgroundColor),'rgb(255, 255, 255)',route);

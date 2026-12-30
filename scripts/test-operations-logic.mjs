@@ -16,7 +16,7 @@ function run(src,extra={}){
  return ctx;
 }
 const book=html('soan-booking');
-const composer=run([part(book,'function clean(s)','function getValueAfter'),line(book,'function normalizeCountry'),part(book,'const ccMap=','function normalizePastedLine'),part(book,'function direction(b)','function linkHtml'),part(book,'function savedReviewKey','function loadSavedReview')].join('\n'),{bookingAccount:'demo',WELCOME:'example.invalid'});
+const composer=run([readFileSync('assets/js/guest-message.js','utf8'),part(book,'function clean(s)','function getValueAfter'),line(book,'function normalizeCountry'),part(book,'const ccMap=','function normalizePastedLine'),part(book,'function direction(b)','function linkHtml'),part(book,'function savedReviewKey','function loadSavedReview')].join('\n'),{bookingAccount:'demo',WELCOME:'example.invalid'});
 const b={agency:'TEST',names:['One','Two'],pax:2,service:'Arrival FULL',date:'01/01/2030',time:'08:30',order:'XX0001',flight:'XX101',phone:'+12025550100',email:'test@example.invalid',status:'Đã xác nhận',raw:''};
 const compose=x=>composer.buildOne(x,'Test','','','Test');
 const result=compose(b);

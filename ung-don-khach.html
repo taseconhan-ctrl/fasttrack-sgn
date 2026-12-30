@@ -407,6 +407,7 @@ html body .sgn-guide>p{margin:4px 0;line-height:1.5}
 }
 </style><link rel="stylesheet" href="assets/css/sgn-menu-v2.css"><style id="menu-default-closed">html body #ftApp:not(.ft-mobile-open) #ftSidebar{display:none!important}
 html body #ftApp:not(.ft-mobile-open) .ft-main{margin-left:0!important;width:100%!important;max-width:100%!important}</style><script defer src="sgn-mobile.js?v=20261222b"></script><link rel="stylesheet" href="assets/css/operations.css?v=20261227-impeccable3">
+<script src="assets/js/guest-message.js?v=20261230-1"></script>
 <script defer src="assets/js/operations.js?v=20261230-terminal3"></script>
 <link rel="stylesheet" href="assets/css/sgn-operations.css?v=20261230-terminal3">
 </head>
@@ -1401,7 +1402,7 @@ function serviceCode(b){
 }
 function dateLong(b){const m=b.date.match(/^(\d{2})\/(\d{2})\/(\d{4})$/);const month=m&&["January","February","March","April","May","June","July","August","September","October","November","December"][Number(m[2])-1];return month?`${Number(m[1])} ${month} ${m[3]}`:b.date}
 function greeting(b){
- if(b.pax>=5) return "Dear Valued Guests,";
+ if(Math.max(Number(b.pax)||0,b.names.length)>=5) return "Dear Valued Guests,";
  if(!refundEligible(b)) return b.names.length?"Dear "+b.names.join(b.names.length===2?" and ":", ")+",":"Dear Guest,";
  return b.names.length?"Dear Mr./Ms. "+b.names.join(b.names.length===2?" and ":", ")+",":"Dear Mr./Ms.,";
 }
@@ -1409,7 +1410,7 @@ const hotlineSender=Symbol("hotline");
 function isHotlineSender(staff){return staff===hotlineSender}
 function signature(staff,phone,hotline){
  if(isHotlineSender(staff))return `Best regards,\nFast Track Team | Tan Son Nhat International Airport\nHotline: ${hotline}`;
- return `Best regards,\n${staff}\nPhone/WhatsApp\n${phone?"Me: "+phone+"\n":""}Hotline: ${hotline}`}
+ return `Best regards,\n${staff}\nHotline: ${hotline}`}
 function refundBody(b,staff,phone,hotline){
  const g=greeting(b),sig=signature(staff,phone,hotline),ref=b.order?`\n\nBooking Reference: ${b.order}`:"";
  return `${g}\n\nThank you for choosing our Fast Track service.${ref}\n\nWe regret to inform you that we currently do not provide Fast Track services for domestic departures, as domestic airport procedures are generally less crowded and less complicated.\n\nTherefore, we kindly ask you to cancel your booking and contact the booking platform or agency to request a refund.\n\nWe sincerely apologize for the inconvenience and appreciate your understanding.\n\n${sig}`;
@@ -1422,11 +1423,8 @@ function bodyEnglish(b,staff,phone,hotline){
  const team=isHotlineSender(staff);
  const sender=team?"We will be assisting you":`My name is ${staff}, and I will be assisting you`;
  if(direction(b)==="ARRIVAL"){
-  const meeting=isPartner(b)?`${team?"We’ll":"I’ll"} be waiting for you before passport control with a welcome sign.`:`Before passport control, please look for the welcome sign shown here: ${WELCOME}`;
-  let intro=`${g}\n\n${sender} with the Fast Track arrival service for flight ${b.flight} at Tan Son Nhat International Airport on ${d}.\n\n${meeting}`;
-  const special=/vip|full|business class|thương gia/i.test(b.service);
-  const pax=Number(b.pax)||b.names.length;
-  if(!isPartner(b)&&pax>0&&pax<5&&!special) intro+=`\n\nAfter landing, please send ${team?"us":"me"} a message so ${team?"we":"I"} can assist you. If you cannot find ${team?"us":"me"}, please go to the clock area in the center of the immigration hall.`;
+  const meeting=sgnWelcome(b,isPartner(b),team,WELCOME);
+  const intro=`${g}\n\n${sender} with the Fast Track arrival service for flight ${b.flight} at Tan Son Nhat International Airport on ${d}.\n\n${meeting}`;
   return intro+ref+"\n\n"+sig;
  }
 
@@ -1469,12 +1467,12 @@ function bodyVietnamese(b,staffVN){
  if(isHotlineSender(staffVN)){
   const hello=`Xin chào ${address}${guestNames?" "+guestNames:""},\n\nChúng tôi là đội ngũ Fast Track tại sân bay Tân Sơn Nhất. Chúng tôi sẽ hỗ trợ ${address} làm thủ tục cho chuyến bay ${b.flight} ngày ${b.date} lúc ${b.time}.`;
   const detail=direction(b)==="ARRIVAL"
-   ?`Chúng tôi sẽ cầm biển đón và chờ ${address} trước khu vực nhập cảnh.`
+   ?`Chúng tôi sẽ cầm biển đón và chờ ${address} trước khu vực nhập cảnh. Nếu không thấy biển, ${address} vui lòng nhắn cho chúng tôi.`
    :`${opening} vui lòng cho chúng tôi biết giờ dự kiến đến sân bay${isDomestic(b)?" và liệu mình có hành lý ký gửi không":""} ạ.`;
   return `${hello}\n\n${detail}\n\nChúng tôi cảm ơn ${address}.`;
  }
  const intro=`Em chào ${address}${guestNames?" "+guestNames:""},\n\nEm là ${staffVN}, nhân viên sẽ hỗ trợ mình làm thủ tục cho chuyến bay ${b.flight}, ngày ${b.date} lúc ${b.time}.`;
- if(direction(b)==="ARRIVAL") return `${intro}\n\nEm sẽ đợi ${address} trước khu vực nhập cảnh và cầm biển đón để ${address} dễ nhận ra em ạ.\n\nEm cảm ơn ${address} ạ.`;
+ if(direction(b)==="ARRIVAL") return `${intro}\n\nEm sẽ đợi ${address} trước khu vực nhập cảnh và cầm biển đón để ${address} dễ nhận ra em ạ. Nếu không thấy biển, ${address} nhắn em nhé.\n\nEm cảm ơn ${address} ạ.`;
  if(direction(b)==="DEPARTURE"&&isDomestic(b)) return `${intro}\n\n${opening} cho em hỏi mấy giờ mình đến sân bay và mình có hành lý ký gửi không ạ?\n\nEm cảm ơn ${address}.`;
  return `${intro}\n\n${opening} cho em hỏi mấy giờ mình đến sân bay ạ?\n\nEm cảm ơn ${address}.`;
 }
@@ -1501,7 +1499,7 @@ function gmailLink(email,sub,body){
 }
 function parseDateTime(d,t){const m=d.match(/^(\d{2})\/(\d{2})\/(\d{4})$/),n=t.match(/^(\d{2}):(\d{2})$/);if(!m||!n)return null;return new Date(+m[3],+m[2]-1,+m[1],+n[1],+n[2])}
 function fmtDateTime(d){return `${String(d.getDate()).padStart(2,"0")}/${String(d.getMonth()+1).padStart(2,"0")}/${d.getFullYear()} ${String(d.getHours()).padStart(2,"0")}:${String(d.getMinutes()).padStart(2,"0")}`}
-return (b,contact,channel,account,saved=null)=>{
+return (b,contact,channel,account,saved=null,sheet=false)=>{
  if(channel==="agency")return normalizeAgency(b.agency);
  if(channel==="partner")return isPartner(b);
  if(skipDomesticArrival(b))return channel==="copy"?{}:"";
@@ -1511,12 +1509,12 @@ return (b,contact,channel,account,saved=null)=>{
  const team=clean(account.username).toLowerCase()==="hotline";
  const staffVN=team?hotlineSender:staff?.vnName||actual;
  const who=team?hotlineSender:staff?.name||actual.normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[đĐ]/g,'D');
- const names=[pickupGuestName(b.guest_name)].filter(Boolean);
+ const verified=saved||copySource(b);
+ const names=(verified?.names||[b.guest_name]).map(pickupGuestName).filter(Boolean);
  const booking={names,pax:pickupGuestCount(b),order:b.order_id,flight:b.flight,time:timeText(b.service_time),date:String(b.service_date||"").split('-').reverse().join('/'),agency:b.agency,service:b.service_type,raw:contact.priority?"ƯTCK":""};
  const englishBody=()=>(refundEligible(booking)?refundBody:bodyEnglish)(booking,who,staff?.phone||"","+84 866624188");
  if(channel==="copy"){
   if(saved){
-   booking.names=saved.names.map(pickupGuestName).filter(Boolean);
    if(isDomestic(saved))booking.service+=" Quốc nội";
    booking.raw+=/ưu tiên check.?in|priority check.?in|ƯTCK/i.test(saved.service||"")?" ƯTCK":"";
   }
@@ -1526,7 +1524,7 @@ return (b,contact,channel,account,saved=null)=>{
   return out;
  }
  const body=showVietnameseCopy(b)?bodyVietnamese(booking,staffVN):englishBody();
- if(channel==="wa"&&/^[1-9]\d{7,14}$/.test(contact.phone||""))return "https://wa.me/"+contact.phone+"?text="+encodeURIComponent(body);
+ if(channel==="wa"&&/^[1-9]\d{7,14}$/.test(contact.phone||""))return sgnWhatsApp(contact.phone,body,sheet);
  if(channel==="mail"&&/^[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}$/i.test(contact.email||""))return gmailLink(contact.email,gmailBookingSubject(booking,"Fast Track SGN"),body);
  throw Error("Booking chưa có liên hệ hợp lệ.");
 };
@@ -1873,7 +1871,7 @@ function pickupExportLinks(b,c){
  const sender={username:"hotline",full_name:"Fast Track Team SGN"};
  const add=(kind,url)=>{if(url)out.contacts.push({kind,url,sent:c.marks?.[kind]==="sent"})};
  for(const kind of ["wa","mail"]){
-  try{add(kind,pickupCompose(b,c,kind,sender))}catch{}
+  try{add(kind,pickupCompose(b,c,kind,sender,null,true))}catch{}
  }
  const number=c.zalo||(/^84[35789]\d{8}$/.test(c.phone)||importantAgency(b)?c.phone:"");
  if(/^[1-9]\d{7,14}$/.test(number||"")){
