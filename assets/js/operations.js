@@ -84,6 +84,75 @@
    new MutationObserver(numbers).observe(id('result'),{subtree:true,childList:true});numbers();
   }
 
+  if(page==='ung-don-khach'||page==='don-khach'){
+   const drawer=document.createElement('dialog');
+   drawer.className='ops-detail';
+   drawer.setAttribute('aria-labelledby','ops-detail-title');
+   drawer.innerHTML='<header><h2 id="ops-detail-title">Chi tiết booking</h2><button type="button" autofocus>Đóng</button></header><dl></dl>';
+   document.body.append(drawer);
+   const fields=drawer.querySelector('dl');
+   let active;
+   drawer.querySelector('button').onclick=()=>drawer.close();
+   drawer.addEventListener('close',()=>{
+    fields.replaceChildren();
+    active=null;
+   });
+   const visible=el=>el?.checkVisibility({checkOpacity:true,checkVisibilityCSS:true})&&!el.closest('[hidden],[aria-hidden=true],.ops-away');
+   // Read rendered text and visible form values only. Never copy markup or link targets.
+   function read(el){
+    if(!visible(el))return '';
+    if(el.matches('input[type=text],input[type=tel],input[type=time]'))return el.value;
+    if(el.matches('select'))return el.selectedOptions[0]?.textContent||'';
+    if(el.matches('input,button:not([data-edit]),svg,script,style,.ops-inspect'))return '';
+    return Array.from(el.childNodes,node=>node.nodeType===3?node.textContent:node.nodeType===1?read(node):'').join(' ').trim();
+   }
+   function inspect(row){
+    if(!visible(row))return;
+    fields.replaceChildren();
+    const quick=row.closest('.quick-table');
+    const cells=quick?row.querySelectorAll('.quick-order,.quick-head strong,.quick-meta'):row.cells;
+    for(const cell of cells){
+     const label=quick?(cell.matches('.quick-order')?'Order':cell.matches('strong')?'Giờ · Khách':'Chuyến · Đối tác · Phụ trách'):cell.dataset.label||row.closest('table').tHead?.rows[0]?.cells[cell.cellIndex]?.textContent.trim();
+     const value=read(cell);
+     if(!label||!value||cell.hasAttribute('data-duty-hidden'))continue;
+     const term=document.createElement('dt'),desc=document.createElement('dd');
+     term.textContent=label;desc.textContent=value;
+     fields.append(term,desc);
+    }
+    if(fields.childElementCount){active=row;drawer.showModal();drawer.scrollTop=0}
+   }
+   function decorate(){
+    if(active&&(!visible(active)||!active.isConnected))drawer.close();
+    for(const body of document.querySelectorAll('#arrivalRows,#departureRows,#cards :is(.desk,.worktable,.quick-table)>tbody')){
+     let previous='';
+     for(const row of body.rows){
+      const list=body.id==='arrivalRows'||body.id==='departureRows';
+      const guest=list?row.cells[3]:row.querySelector('.quick-meta,.person,[data-label="Họ tên khách"]');
+      const flight=list?row.cells[2]:row.querySelector('.quick-meta b,.flight,[data-label="Flight"]');
+      if(!guest||!flight){previous='';continue}
+      const code=(flight.querySelector('input')?.value??flight.textContent).trim().toUpperCase();
+      const key=/\d/.test(code)?code+'|'+(list?row.cells[4]?.textContent:row.querySelector('[data-label="Ngày"]')?.textContent||''):'';
+      row.classList.toggle('ops-continuation',!!key&&key===previous);
+      previous=key;
+      if(guest.querySelector('.ops-inspect'))continue;
+      const button=document.createElement('button');
+      button.type='button';button.className='ops-inspect';
+      button.setAttribute('aria-haspopup','dialog');
+      button.setAttribute('aria-label','Xem chi tiết booking');
+      button.onclick=e=>{e.stopPropagation();inspect(row)};
+      guest.append(button);
+     }
+    }
+   }
+   for(const host of [id('cards'),id('arrivalRows'),id('departureRows')].filter(Boolean)){
+    new MutationObserver(decorate).observe(host,{childList:true,subtree:true});
+    host.addEventListener('change',decorate);
+   }
+   new MutationObserver(()=>{if(active&&!visible(active))drawer.close()})
+    .observe(document.body,{subtree:true,attributes:true,attributeFilter:['hidden','class','style','aria-hidden']});
+   decorate();
+  }
+
   // Only manage our own scroll-region attributes. Hidden and access-controlled content stays hidden.
   const scrollSelector='.tablewrap,.table-wrap,.deskWrap,.scroll,.preview';
   const managed=new WeakSet();

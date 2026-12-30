@@ -1,0 +1,39 @@
+@layer sgn-operations {
+@media screen {
+:root[data-sgn-ui]:not([data-sgn-ui=qfb]):not(.sgnDark){
+ --sgn-navy:#182624;--sgn-accent:#255346;--sgn-accent-hover:#183c32;
+ --sgn-canvas:#f4f6f5;--sgn-ink:#18242c;--sgn-muted:#536562;
+ --sgn-line:#dbe4e0;--sgn-soft:#eaf0ed;--sgn-focus:#926d29;
+ --sgn-success:#16724e;--sgn-danger:#a84032;--sgn-radius:9px;
+}
+html[data-sgn-ui]:not([data-sgn-ui=qfb]) .ft-topbar{border-bottom:2px solid #b08e48!important}
+html[data-sgn-ui]:not([data-sgn-ui=qfb]) .ft-sidebar .ft-nav-link.active{box-shadow:inset 3px 0 #b08e48!important}
+html[data-sgn-ui=booking] #bookingMain .panel:has(#raw){border-top:3px solid #b08e48!important}
+html[data-sgn-ui=booking] #results .booking{border-inline-start:3px solid var(--sgn-accent)!important}
+html[data-sgn-ui=pickup] #cards :is(.issue,.flight-data-warning){color:var(--sgn-danger)!important}
+html[data-sgn-ui=pickup] #cards [data-accepted][aria-checked=true]{background:#16724e!important;color:white!important}
+html[data-sgn-ui=pickup] #cards .pickup-color-priority .guest-cell{border-inline-start:4px solid #b08e48!important}
+:is(#cards,#arrivalRows,#departureRows) tr.ops-continuation>td{border-top-color:transparent!important}
+:is(#cards,#arrivalRows,#departureRows) tr.ops-continuation>:is(.flight,.dk-flight,[data-label=Flight],:has(>article .quick-meta)){box-shadow:inset 3px 0 #b08e48!important}
+html[data-sgn-ui] body :is(#cards,#arrivalRows,#departureRows) button.ops-inspect{
+ background:var(--sgn-surface)!important;color:var(--sgn-accent)!important;
+ border:1px solid var(--sgn-line)!important;border-radius:7px!important;
+ padding:0!important;margin:2px 4px!important;vertical-align:middle!important;
+ width:32px!important;min-width:32px!important;height:32px!important;font:700 17px/1 system-ui!important;
+}
+.ops-inspect::before{content:"ⓘ"}
+dialog.ops-detail{box-sizing:border-box;width:min(420px,100%);height:100dvh;max-height:100%;max-width:100%;margin:0 0 0 auto;padding:0 22px;border:none;background:var(--sgn-surface);color:var(--sgn-ink);box-shadow:-8px 0 40px #10251f20;overscroll-behavior:contain}
+.ops-detail::backdrop{background:#10251f66}
+.ops-detail header{position:sticky;top:0;display:flex;align-items:center;justify-content:space-between;background:var(--sgn-surface);border-bottom:2px solid #b08e48;padding:12px 0}
+.ops-detail h2{font-size:19px;margin:0}
+.ops-detail button{background:var(--sgn-navy)!important;color:white!important;min-height:44px;padding:0 16px;border:0;border-radius:8px}
+.ops-detail dt{font-size:12px;color:var(--sgn-muted);font-weight:600}
+.ops-detail dd{margin:3px 0 14px;padding-bottom:12px;border-bottom:1px solid var(--sgn-line);font-size:16px;overflow-wrap:anywhere}
+@media(max-width:900px){
+ html[data-sgn-ui] body :is(#cards,#arrivalRows,#departureRows) button.ops-inspect{min-width:44px!important;min-height:44px!important}
+ #cards :is(.tiles,.focus) tbody,#cards .quick-list tbody{background:var(--sgn-canvas)!important}
+ #cards :is(.tiles,.focus) tr,#cards .quick-list article{border-radius:12px!important;border-color:var(--sgn-line)!important;box-shadow:0 2px 5px #1826240a!important}
+}
+}
+@media print{.ops-inspect,.ops-detail{display:none!important}}
+}

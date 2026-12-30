@@ -108,9 +108,9 @@ try {
   for(const width of [375,430,768,1024,1440]){
    const before=await measure(route,width,true),after=await measure(route,width);
    assert.equal(after.styles,1,route+' design stylesheet');
-   assert.equal(after.token,'#142b45',route+' design tokens');
+   assert.equal(after.token,route.startsWith('qfb/')?'#142b45':'#182624',route+' design tokens');
    assert.match(after.font,/SGN Inter/,route+' font');
-   assert.equal(after.bg,'rgb(242, 245, 249)',route+' base canvas');
+   assert.equal(after.bg,route.startsWith('qfb/')?'rgb(242, 245, 249)':'rgb(244, 246, 245)',route+' base canvas');
    assert.ok(after.scroll<=Math.max(width+4,before.scroll+4),route+' new document overflow at '+width+' ('+before.scroll+' -> '+after.scroll+')');
    assert.deepEqual(after.hidden.filter(x=>!before.hidden.includes(x)),[],route+' hidden element regression');
    if(before.menu==='none')assert.equal(after.menu,'none',route+' menu default');
@@ -130,6 +130,35 @@ try {
  }
 
  // Exercise the real display-only module using fake data.
+ for(const width of [375,1440]){
+  for(const route of ['don-khach.html','ung-don-khach.html?tab=nhan-don']){
+   await measure(route,width);
+   const trigger=page.locator('.ops-inspect').first();
+   await trigger.evaluate(el=>{
+    const row=el.closest('tr');
+    const copy=row.cloneNode(true);
+    copy.querySelector('.ops-inspect').remove();
+    copy.querySelectorAll('[id]').forEach(el=>el.removeAttribute('id'));
+    row.after(copy);
+    const hidden=document.createElement('span');
+    hidden.hidden=true;hidden.textContent='RESTRICTED';row.cells[0].append(hidden);
+   });
+   await page.waitForSelector('.ops-continuation',{state:'attached'});
+   await trigger.click();
+   const dialog=page.locator('.ops-detail');
+   assert.ok(await dialog.isVisible());
+   assert.match(await dialog.innerText(),/VN780/);
+   assert.doesNotMatch(await dialog.innerText(),/RESTRICTED/);
+   assert.equal(await dialog.locator('input,select,a,textarea').count(),0);
+   await page.keyboard.press('Escape');
+   assert.equal(await dialog.isVisible(),false);
+   assert.ok(await trigger.evaluate(el=>el===document.activeElement));
+   await trigger.click();
+   await trigger.evaluate(el=>el.closest('table').hidden=true);
+   await dialog.waitFor({state:'hidden',timeout:2000});
+   interactions+=7;
+  }
+ }
  await measure('xep-lich.html',768);
  const shift=page.locator('#schedule select[data-day="1"]');
  await page.waitForFunction(()=>document.querySelector('#schedule select[data-day="1"]')?.dataset.shift==='A');
