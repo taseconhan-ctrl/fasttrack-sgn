@@ -58,7 +58,7 @@ const list=html('don-khach'),tsv=run(line(list,'const HEAD=')+'\n'+line(list,'fu
 assert.equal(tsv.tsv([['A','XX101','Test','12:00','Arrival','XX0001','','2030-01-01']]).split('\n')[1].split('\t')[6],'XX0001');
 console.log('PASS shift C, tabs, management, copy, contact link, status, guest count and TSV');
 const qn=html('loc-khach-quoc-noi');
-const q=run(part(qn,'function dateValue','let allDomestic')+part(qn,'function parseCounter','const $=id=>document.getElementById(id),month'));
+const q=run(readFileSync('assets/js/booking-flight.js','utf8')+part(qn,'function dateValue','let allDomestic')+part(qn,'function parseCounter','const $=id=>document.getElementById(id),month'));
 const text='Tên khách: Test\nChuyến bay: XX101\nGiờ bay: 12:00\nNgày bay: 01/01/2030';
 assert.equal(q.parseDomestic(text+'\nGiờ đến: 10:00').warnings.length,0);
 assert.ok(q.parseDomestic('Tên khách: Test\nChuyến bay: XX101').warnings.length);

@@ -589,6 +589,7 @@ function sgnFrame(renderView){
 </script><link rel="stylesheet" href="assets/css/sgn-menu-v2.css"><style id="menu-default-closed">html body #ftApp:not(.ft-mobile-open) #ftSidebar{display:none!important}
 html body #ftApp:not(.ft-mobile-open) .ft-main{margin-left:0!important;width:100%!important;max-width:100%!important}</style><script defer src="sgn-mobile.js?v=20261222b"></script><link rel="stylesheet" href="assets/css/operations.css?v=20261227-impeccable3">
 <script src="assets/js/guest-message.js?v=20261230-1"></script>
+<script src="assets/js/booking-flight.js?v=20261230-1"></script>
 <script defer src="assets/js/operations.js?v=20261230-terminal3"></script>
 <link rel="stylesheet" href="assets/css/sgn-operations.css?v=20261230-terminal3">
 </head>
@@ -883,25 +884,12 @@ function parseChunk(ls){
  const raw=ls.join("\n");
  const b={raw,order:"",flight:"",service:"",date:"",time:"",names:[],pax:0,staffAssign:"",status:"",agency:"",email:"",phone:"",country:"",tickets:[],notes:""};
  const domesticInput=/(quốc nội|domestic)/i.test(raw);
- const pnrLine=/^(?:pnr|mã đặt chỗ|reservation code|booking reference|số vé|số hiệu chuyến bay)\s*:?$/i;
- b.order=domesticInput?(raw.match(/(?:^|\n)Mã order[ \t]*:[ \t]*([A-Z0-9]{6})\b/i)?.[1]||ls.find((x,i)=>isOrder(x)&&/^Mã order\s*:?$/i.test(ls[i-1]||""))||ls.find((x,i)=>isOrder(x)&&!pnrLine.test(ls[i-1]||"")&&!/^(?:VN|VJ|QH|BL)\d{4}$/i.test(x))||""):(ls.find(isOrder)||"");
- // Lấy dữ liệu theo nhãn thay vì giả định thứ tự trường trong trang booking.
- b.flight=getValueAfter(ls,"Số hiệu chuyến bay");
- // Fallback: một số bản booking đặt mã chuyến bay ở dòng độc lập hoặc cách nhãn bằng khoảng trắng.
- if(!b.flight){
-   const flightText=domesticInput?ls.filter((x,i)=>x!==b.order&&!pnrLine.test(ls[i-1]||"")&&!/(pnr|mã đặt chỗ|reservation code|booking reference|số vé|mã order)/i.test(x)).join("\n"):raw;
-   const fm=flightText.match(/(?:^|\n)\s*([A-Z]{2,3})\s?(\d{2,4})\s*(?=\n|$)/i)
-     || flightText.match(/\b([A-Z]{2,3})\s?(\d{2,4})\b/i);
-   if(fm)b.flight=(fm[1]+fm[2]).toUpperCase();
- } else {
-   b.flight=b.flight.replace(/\s+/g,"").toUpperCase();
- }
+ ({order:b.order,flight:b.flight}=sgnTripFields(raw));
  b.service=getValueAfter(ls,"Dịch vụ chính")||ls.find(x=>/(đón khách|tiễn khách|arrival|departure)/i.test(x)&&/(quốc tế|quốc nội|international|domestic)/i.test(x))||"";
  if(!b.service||!/(đón|tiễn|arrival|departure)/i.test(b.service)){
   const serviceLine=ls.find(x=>/(đón|tiễn|arrival|departure)/i.test(x)&&/(quốc nội|domestic)/i.test(x));
   if(serviceLine)b.service=serviceLine;
  }
- if(domesticInput&&!/^[A-Z0-9]{2,3}\d{1,4}$/i.test(b.flight))b.flight="";
  const dm=ls.map(dateMatch).find(Boolean);
  if(dm){b.date=`${String(dm[1]).padStart(2,"0")}/${String(dm[2]).padStart(2,"0")}/${dm[3]}`;b.time=`${String(dm[4]).padStart(2,"0")}:${dm[5]}`;}
  // Ưu tiên trường "NV Nhận việc". Nếu trường này trống, nhận diện nhân viên
@@ -958,8 +946,7 @@ function parseChunk(ls){
 function parseInlineSingle(raw){
  const s=clean(raw).replace(/\\s+/g," ");
  const b={raw,order:"",flight:"",service:"",date:"",time:"",names:[],pax:0,staffAssign:"",status:"",agency:"",email:"",phone:"",country:"",tickets:[],notes:""};
- const order=s.match(/^([A-Z0-9]{5,})\\b/i); if(order)b.order=order[1];
- const flight=s.match(/(?:Tân Sơn Nhất|Tan Son Nhat|SGN)\\s+([A-Z0-9]{2,3}\\d{2,4})\\b/i); if(flight)b.flight=flight[1].toUpperCase();
+ ({order:b.order,flight:b.flight}=sgnTripFields(raw));
  const dm=s.match(/(\\d{1,2})[\\/-](\\d{1,2})[\\/-](\\d{4})\\s+(\\d{1,2}):(\\d{2})/);
  if(dm){b.date=String(dm[1]).padStart(2,"0")+"/"+String(dm[2]).padStart(2,"0")+"/"+dm[3];b.time=String(dm[4]).padStart(2,"0")+":"+dm[5];}
  if(dm){
