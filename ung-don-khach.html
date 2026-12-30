@@ -407,8 +407,8 @@ html body .sgn-guide>p{margin:4px 0;line-height:1.5}
 }
 </style><link rel="stylesheet" href="assets/css/sgn-menu-v2.css"><style id="menu-default-closed">html body #ftApp:not(.ft-mobile-open) #ftSidebar{display:none!important}
 html body #ftApp:not(.ft-mobile-open) .ft-main{margin-left:0!important;width:100%!important;max-width:100%!important}</style><script defer src="sgn-mobile.js?v=20261222b"></script><link rel="stylesheet" href="assets/css/operations.css?v=20261227-impeccable3">
-<script defer src="assets/js/operations.js?v=20261230-forest"></script>
-<link rel="stylesheet" href="assets/css/sgn-operations.css?v=20261230-forest">
+<script defer src="assets/js/operations.js?v=20261230-shell2"></script>
+<link rel="stylesheet" href="assets/css/sgn-operations.css?v=20261230-shell2">
 </head>
 <body>
 <div class="ft-app" id="ftApp">
@@ -2242,8 +2242,8 @@ async function pickupRefreshList(relay=null){contactCache.clear();
    say((relay.message||"Chưa đồng bộ được Taseco.")+" Đã tải lại danh sách hiện có.");
   }else{
    b.textContent="✓";
-   pickupRefreshLabel((relay?"Đã đồng bộ Taseco":"Đã cập nhật")+(time?" lúc "+time:""));
-   if(relay)say((relay.message||"Đồng bộ Taseco thành công")+". Đã tải lại danh sách.");
+   pickupRefreshLabel((relay?"Tiện ích đã phản hồi":"Đã tải danh sách")+(time?" lúc "+time:""));
+   if(relay)say((relay.message||"Tiện ích đã xử lý xong")+". Đã tải lại danh sách chung, chưa đối chiếu từng mã.");
   }
  }catch(e){
   b.textContent="!";pickupRefreshLabel(String(e.message||"Không tải được danh sách"));say(String(e.message||"Không tải được danh sách"));

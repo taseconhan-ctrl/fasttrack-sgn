@@ -37,3 +37,49 @@ dialog.ops-detail{box-sizing:border-box;width:min(420px,100%);height:100dvh;max-
 }
 @media print{.ops-inspect,.ops-detail{display:none!important}}
 }
+
+@layer operations {
+@media screen {
+html[data-sgn-ui]:not([data-sgn-ui=qfb]) {
+ & :is(.ft-topbar,header.top), &[data-sgn-ui=weekly] body>header, &[data-sgn-ui=agent] main>header{
+  background:var(--sgn-surface)!important;color:var(--sgn-ink)!important;
+  border-bottom:1px solid var(--sgn-line)!important;box-shadow:0 2px 8px #18262408!important;
+  min-height:60px!important;padding:8px clamp(12px,2vw,26px)!important;box-sizing:border-box!important;
+  font-family:var(--sgn-font)!important
+ }
+ & :is(.ft-topbar,header.top) :is(.ft-top-context b,.ft-top-context small,.ft-account-link,.ft-nav-link,.who,small,strong,.account,a,.ft-topbar-title,#adminMobileMenu,.ft-menu-toggle),
+ &[data-sgn-ui=agent] main>header :is(a,h1){color:var(--sgn-ink)!important;-webkit-text-fill-color:currentColor!important;background:transparent!important}
+ & :is(.ft-menu-toggle,#adminMobileMenu,header.top>a){border:1px solid var(--sgn-line)!important;border-radius:8px!important;min-width:44px!important;min-height:44px!important}
+ &[data-sgn-ui=agent] main>header{flex-wrap:wrap!important;gap:8px!important}
+ &[data-sgn-ui=agent] main>header h1, & header.top strong{font:700 18px/1.25 var(--sgn-font)!important;margin:2px 0!important}
+ &[data-sgn-ui=agent] main>header a{padding:10px!important;border:1px solid var(--sgn-line)!important;border-radius:8px!important}
+ & :is(.ft-top-context,header.top,main>header) small{font:600 10px/1.3 var(--sgn-font)!important;letter-spacing:.06em!important}
+ & .ft-menu-toggle span{background:var(--sgn-ink)!important}
+ & .ft-sidebar{background:#182624!important;color:white!important;border:0!important}
+ & .ft-sidebar :is(.ft-brand,.ft-sidebar-foot,.ft-nav-label,.sgn-section,.ft-nav-link,.ft-operations-toggle,.ops-settings,summary,.ft-nav-icon,.ft-brand-copy b,.ft-brand-copy small){
+  background:transparent!important;color:#edf4f0!important;-webkit-text-fill-color:currentColor!important;border-color:#ffffff30!important
+ }
+ & .ft-sidebar :is(.ft-nav-link.active,.ft-nav-link[aria-current=page],.ft-nav-link:hover,.ft-operations-toggle:hover){
+  background:#28463e!important;color:#e9d8ad!important;box-shadow:inset 3px 0 #d9bc7a!important
+ }
+ & .ft-sidebar :is(.ft-brand-mark,.ft-nav-icon){color:#e9d8ad!important}
+ & :is(.ft-topbar,.workspace-switcher) :focus-visible{outline:3px solid #ac873f!important;outline-offset:2px!important}
+ & .ft-sidebar :focus-visible{outline:2px solid #e9d8ad!important}
+ & :is(.workspace-choice,.workspace-choice strong){font-family:var(--sgn-font)!important;color:var(--sgn-ink)!important;-webkit-text-fill-color:currentColor!important}
+ & .workspace-switcher .workspace-choice{padding:8px 10px!important;min-height:44px!important;border:1px solid var(--sgn-line)!important;border-radius:8px!important}
+ & .workspace-switcher .workspace-choice[aria-current=page]{background:var(--sgn-soft)!important;box-shadow:inset 0 -3px #b08e48!important}
+ & .workspace-switcher .workspace-choice[aria-current=page] strong{color:var(--sgn-accent)!important}
+ & #bookingMain>.panel:has(#raw,#staffProfile){padding:12px!important;margin-block:8px!important}
+ & #bookingMain>.panel:has(#raw,#staffProfile) :is(h2,p,.controls){margin-block:5px!important;gap:8px!important}
+ & #bookingMain #raw{height:clamp(110px,16vh,160px)!important;min-height:100px!important;resize:vertical}
+ & .list-pager:not(:empty){display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:10px 0;font-variant-numeric:tabular-nums}
+ & .list-pager button{min-height:44px!important}
+ & :is(#count,#arrivalCount,#departureCount){background:var(--sgn-soft)!important;color:var(--sgn-ink)!important;border-radius:20px!important;padding:4px 10px!important;font:600 13px var(--sgn-font)!important}
+ & dialog.ops-detail{position:fixed!important;inset:0 0 0 auto!important;margin:0!important;box-sizing:border-box!important;width:min(450px,100vw)!important;max-width:100vw!important;height:100dvh!important;max-height:100dvh!important;border-radius:0!important;padding:0 20px!important}
+}
+@media(max-width:600px){
+ html[data-sgn-ui] body dialog.ops-detail{width:100vw!important}
+ html[data-sgn-ui=booking] #bookingMain .workspace-switcher{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:6px!important}
+}
+}
+}

@@ -104,10 +104,42 @@ try {
   assert.ok(r.rect>=43&&r.visibility==='visible',label+' visible hit area '+JSON.stringify(r));
   interactions++;
  }
+ // Exercise the actual list renderer with local rows only, omitting all cloud and write handlers.
+ const source=await fs.readFile('don-khach.html','utf8');
+ const section=(a,b)=>source.slice(source.indexOf(a),source.indexOf(b,source.indexOf(a)+1));
+ for(const width of [375,1363]){
+  await measure('don-khach.html',width);
+  await page.addScriptTag({content:[
+   'const $=id=>document.getElementById(id),STAFF=[],sgnFrame=f=>f;',
+   section('const esc=', '\n'),
+   section('function mins','for(const id of ["arrivalRows","departureRows"])'),
+   section('function render(){','function save()'),
+   section('function refilter()', '$("copyArrival").onclick'),
+   'const data=Array.from({length:203},(_,i)=>["",i===1?"YY202":"XX101","",i===0?"07:00":i===1?"08:00":"09:00","Departure Domestic","","",i<3?sgnToday():"2000-01-01"]);render();'
+  ].join('\n')});
+  const rows=page.locator('#departureRows tr');
+  assert.equal(await rows.count(),3);
+  assert.deepEqual(await rows.locator('.dk-flight').allTextContents(),['XX101','XX101','YY202']);
+  assert.equal(await rows.nth(1).locator('select').getAttribute('data-staff'),'2');
+  await page.locator('#listMode').selectOption('time');
+  assert.deepEqual(await rows.locator('.dk-flight').allTextContents(),['XX101','YY202','XX101']);
+  await page.locator('#clearDate').click();
+  assert.equal(await rows.count(),100);
+  await page.locator('#departureRowsPager button').last().click();
+  await page.locator('#departureRowsPager button').last().click();
+  assert.equal(await rows.count(),3);
+  interactions+=6;
+ }
  for(const route of pages){
   for(const width of [375,430,768,1024,1440]){
    const before=await measure(route,width,true),after=await measure(route,width);
    assert.equal(after.styles,1,route+' design stylesheet');
+   if(['soan-booking.html','don-khach.html','ung-don-khach.html','quan-ly-tai-khoan.html','fasttrack-ai-agent.html','phieu-tang-ca.html'].includes(route)){
+    const header=page.locator('.ft-topbar,header.top,main>header').first();
+    assert.equal(await header.evaluate(el=>getComputedStyle(el).backgroundColor),'rgb(255, 255, 255)',route);
+    const sidebar=page.locator('.ft-sidebar').first();
+    if(await sidebar.count())assert.equal(await sidebar.evaluate(el=>getComputedStyle(el).backgroundColor),'rgb(24, 38, 36)',route);
+   }
    assert.equal(after.token,route.startsWith('qfb/')?'#142b45':'#182624',route+' design tokens');
    assert.match(after.font,/SGN Inter/,route+' font');
    assert.equal(after.bg,route.startsWith('qfb/')?'rgb(242, 245, 249)':'rgb(244, 246, 245)',route+' base canvas');
@@ -147,6 +179,8 @@ try {
    await trigger.click();
    const dialog=page.locator('.ops-detail');
    assert.ok(await dialog.isVisible());
+   assert.equal((await dialog.boundingBox()).width,Math.min(width,450));
+   interactions++;
    assert.match(await dialog.innerText(),/VN780/);
    assert.doesNotMatch(await dialog.innerText(),/RESTRICTED/);
    assert.equal(await dialog.locator('input,select,a,textarea').count(),0);
