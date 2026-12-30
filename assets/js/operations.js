@@ -41,6 +41,66 @@
   for(const [key,title] of Object.entries(labels[page]||{}))accessible(id(key),title);
   if(page==='soan-booking-tu-do')document.title='Soạn Booking tự do | Fast Track SGN';
 
+  const context=document.querySelector('.ft-topbar .ft-top-context');
+  if(context&&page!=='qfb'){
+   const brand=document.createElement('span');
+   brand.className='ops-monogram';
+   brand.setAttribute('aria-hidden','true');
+   brand.innerHTML='FT<span>SGN</span>';
+   context.before(brand);
+  }
+  if(root.dataset.sgnUi==='booking'){
+   const icons=[
+    'M5 19l4-1L20 7l-3-3L6 15z M14 7l3 3 M4 21h16',
+    'M5 4h14v16H5z M8 9h8 M8 14l2 2 5-5',
+    'M3 11a9 9 0 1 1 2 7 M3 5v6h6 M12 7v5l3 2',
+    'M14 20v-2a5 5 0 0 0-5-5H7a5 5 0 0 0-5 5v2 M12 7a4 4 0 1 1-8 0 4 4 0 1 1 8 0 M19 8v6 M16 11h6'
+   ];
+   document.querySelectorAll('#bookingMain .workspace-choice').forEach((link,i)=>{
+    if(!icons[i])return;
+    const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');
+    svg.setAttribute('viewBox','0 0 24 24');svg.setAttribute('aria-hidden','true');
+    svg.innerHTML='<path d="'+icons[i]+'"/>';
+    link.prepend(svg);
+    const title=link.querySelector('strong');
+    if(title)title.textContent=['Soạn booking','Đối soát','Lịch sử','Khách phát sinh'][i];
+   });
+   const panel=id('staffProfile')?.closest('.panel');
+   if(panel&&id('staff')&&id('phone')&&id('hotline')&&!new URLSearchParams(location.search).has('view')){
+    const card=document.createElement('details');
+    card.className='ops-profile';
+    const summary=document.createElement('summary');
+    summary.innerHTML='<span aria-hidden="true" class="ops-initial"></span><span><small>Nhân viên đang sử dụng</small><strong></strong></span><span class="ops-expand" aria-hidden="true"></span>';
+    const message=document.createElement('p');
+    message.className='ops-incomplete';message.setAttribute('role','status');
+    panel.querySelector('h2')?.remove();
+    card.append(summary,message,...panel.childNodes);panel.append(card);
+    const name=summary.querySelector('strong'),initial=summary.querySelector('.ops-initial');
+    let touched=false;
+    function refreshProfile(){
+     const label=id('staffProfile').value.trim(),staff=id('staff').value.trim();
+     const hotline=id('phone').readOnly&&label==='Hotline';
+     const complete=label&&staff&&id('hotline').value.trim()&&(hotline||id('phone').value.trim());
+     name.textContent=label||staff||'Chọn nhân viên';
+     initial.textContent=(label||staff||'FT').split(/\s+/).slice(-2).map(x=>x[0]).join('').toUpperCase();
+     message.textContent=complete?'':'Kiểm tra tên và số liên hệ trước khi soạn booking.';
+     message.hidden=!!complete;
+     if(!complete)card.open=true;
+     else if(!touched&&!card.contains(document.activeElement))card.open=false;
+    }
+    summary.addEventListener('click',e=>{
+     touched=true;
+     if(!message.hidden&&card.open)e.preventDefault();
+    });
+    card.addEventListener('input',()=>{touched=true;refreshProfile()});
+    card.addEventListener('change',refreshProfile);
+    document.querySelectorAll('a[href="#staffProfile"]').forEach(a=>a.addEventListener('click',()=>{touched=true;card.open=true}));
+    const account=id('cloudAccountBar');
+    if(account)new MutationObserver(refreshProfile).observe(account,{attributes:true,attributeFilter:['hidden'],childList:true,subtree:true});
+    window.addEventListener('pageshow',refreshProfile);
+    refreshProfile();
+   }
+  }
   // Keep the existing two account views; explicit accessible control relationships.
   if(page==='quan-ly-tai-khoan'){
    const list=document.querySelector('.staff-table')?.closest('section'),history=id('accessHistoryPanel');

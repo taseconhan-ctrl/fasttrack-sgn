@@ -104,6 +104,48 @@ try {
   assert.ok(r.rect>=43&&r.visibility==='visible',label+' visible hit area '+JSON.stringify(r));
   interactions++;
  }
+ // Profile uses only the current form controls. Exercise asynchronous autofill and manual edits.
+ for(const width of [375,390,402,430,1363]){
+  await page.setViewportSize({width,height:844});
+  await page.goto(origin+'/soan-booking.html');
+  const card=page.locator('.ops-profile');
+  assert.equal(await card.evaluate(el=>el.open),true);
+  await page.evaluate(()=>{
+   for(const id of ['staffProfile','staff','phone','hotline'])
+    document.getElementById(id).value=id.startsWith('staff')?'Demo Staff':'000000000';
+   document.getElementById('cloudAccountBar').hidden=false;
+  });
+  assert.equal(await card.evaluate(el=>el.open),false);
+  assert.equal(await page.locator('.workspace-choice>svg').count(),4);
+  assert.equal(await page.locator('#raw').evaluate(el=>getComputedStyle(el).fontSize),'16px');
+  const run=await page.locator('#run').boundingBox();
+  assert.ok(run&&run.y+run.height<670&&run.height>=44,JSON.stringify(run));
+  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+  assert.equal(await page.locator('.ops-monogram>span').evaluate(el=>getComputedStyle(el).color),'rgb(237, 216, 161)');
+  const originalTheme=await page.evaluate(()=>getComputedStyle(document.body).backgroundColor);
+  await page.evaluate(()=>document.documentElement.classList.add('sgnDark'));
+  assert.notEqual(await page.evaluate(()=>getComputedStyle(document.body).backgroundColor),originalTheme);
+  assert.equal(await page.locator('#run').isVisible(),true);
+  await page.evaluate(()=>document.documentElement.classList.remove('sgnDark'));
+  interactions+=2;
+  await card.locator('summary').click();
+  await page.locator('#phone').fill('');
+  assert.ok(await card.locator('.ops-incomplete').isVisible());
+  await card.locator('summary').click();
+  assert.equal(await card.evaluate(el=>el.open),true);
+  await page.locator('#phone').fill('000000000');
+  await card.locator('summary').click();
+  assert.equal(await card.evaluate(el=>el.open),false);
+  await page.reload();
+  await page.evaluate(()=>{
+   for(const id of ['staffProfile','staff','phone'])document.getElementById(id).readOnly=true;
+   document.getElementById('staffProfile').value=document.getElementById('staff').value='Hotline';
+   document.getElementById('cloudAccountBar').hidden=false;
+  });
+  assert.equal(await card.evaluate(el=>el.open),false);
+  assert.equal(await page.locator('#phone').evaluate(el=>el.readOnly),true);
+  interactions+=12;
+ }
  // Exercise the actual list renderer with local rows only, omitting all cloud and write handlers.
  const source=await fs.readFile('don-khach.html','utf8');
  const section=(a,b)=>source.slice(source.indexOf(a),source.indexOf(b,source.indexOf(a)+1));
@@ -131,7 +173,7 @@ try {
   interactions+=6;
  }
  for(const route of pages){
-  for(const width of [375,430,768,1024,1440]){
+  for(const width of [375,390,430,768,1024,1440]){
    const before=await measure(route,width,true),after=await measure(route,width);
    assert.equal(after.styles,1,route+' design stylesheet');
    if(['soan-booking.html','don-khach.html','ung-don-khach.html','quan-ly-tai-khoan.html','fasttrack-ai-agent.html','phieu-tang-ca.html'].includes(route)){
