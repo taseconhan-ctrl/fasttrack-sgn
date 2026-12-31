@@ -2,13 +2,7 @@ import { GoogleAuth } from "npm:google-auth-library@9.15.1";
 
 const spreadsheet = "1eTcU6ydpv2KWLqW7tQTlEZ6_WyGPjfmTcWxJjsWwQJE";
 const api = "https://sheets.googleapis.com/v4/spreadsheets/" + spreadsheet;
-const columns = ["Agency", "Ống/Bãi", "ETA", "Flight", "Họ tên khách", "Loại dịch vụ", "Giờ", "Order", "NV phụ trách", "Liên hệ"];
-function shortStaff(value: string) {
-  const name=value.trim().replace(/^SGN\s*[-–:]\s*/i,"").replace(/\s*\+?\d[\d\s.-]{7,}$/,"").trim();
-  const key=name.normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/đ/gi,"d").toLowerCase().replace(/[^a-z]/g,"");
-  const map: Record<string,string>={tuankhanh:"Khanh",minhkhoa:"Khoa",vandiep:"Diệp",vietquang:"Quang",donghung:"Hưng",lengocduong:"Dương",ngocduong:"Dương",lyngocdung:"Dương",ngocnhan:"Nhân",thanhhung:"Hùng",thanhhang:"Hùng",nhatquang:"Nhật Quang",vuvanbinh:"Bình",trungan:"An",hungsgn:"Hùng",binhsgn:"Bình",khanh:"Khanh",khoa:"Khoa",diep:"Diệp",quang:"Quang",duong:"Dương",nhan:"Nhân",an:"An",binh:"Bình"};
-  return map[key] || name;
-}
+import {headers as headersDS,groups,fill,minutes,callLink,zaloLink,orderLink,shortStaff} from "../shared/ds.js";
 const cors = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers": "authorization, apikey, content-type",
@@ -18,43 +12,6 @@ const reply = (status: number, message: string) => Response.json({message}, {sta
 function color(value: string) {
   const [red, green, blue] = value.slice(1).match(/../g)!.map(x => parseInt(x, 16) / 255);
   return {red, green, blue};
-}
-
-// Restrict native hyperlinks to the existing operational services.
-function safeSheetLink(value: unknown, kind: string): string | null {
-  if (typeof value !== "string" || value.length > 24000 || /[\u0000-\u001f\u007f]/.test(value)) return null;
-  try {
-    const u=new URL(value);
-    if(u.protocol!=="https:"||u.port||u.username||u.password||u.hash)return null;
-    if(kind==="order"&&u.hostname==="fasttrack.tasecomedia.vn"&&
-       /^\/staff\/booking\/[a-z0-9/_.?=-]+$/i.test(u.pathname+u.search)&&!value.includes(".."))return u.href;
-    if(kind==="wa"&&u.hostname==="wa.me"&&/^\/[1-9]\d{7,14}$/.test(u.pathname)&&u.searchParams.get("text")&&
-       [...u.searchParams.keys()].every(k=>k==="text"))return u.href;
-    if(kind==="mail"&&u.hostname==="mail.google.com"&&u.pathname==="/mail/"&&u.searchParams.get("view")==="cm"&&
-       /^[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}$/i.test(u.searchParams.get("to")||"")&&
-       u.searchParams.get("su")&&u.searchParams.get("body")&&
-       [...u.searchParams.keys()].every(k=>["view","fs","to","su","body"].includes(k)))return u.href;
-    if(kind==="zalo"&&u.hostname==="zalo.me"&&/^\/\d{8,15}$/.test(u.pathname)&&!u.search)return u.href;
-  } catch {}
-  return null;
-}
-function sheetContactCell(row: {contacts?:unknown;zaloNote?:unknown}) {
-  const labels: Record<string,string>={wa:"WhatsApp",mail:"Gmail",zalo:"Zalo"};
-  const seen=new Set<string>();
-  let text="";
-  const runs: {startIndex:number;format:Record<string,unknown>}[]=[];
-  if(Array.isArray(row.contacts))for(const c of row.contacts.slice(0,3)){
-    if(!c||!Object.hasOwn(labels,c.kind)||seen.has(c.kind))continue;
-    const uri=safeSheetLink(c.url,c.kind);
-    if(!uri)continue;
-    seen.add(c.kind);
-    if(text){runs.push({startIndex:text.length,format:{}});text+=" · ";}
-    runs.push({startIndex:text.length,format:{link:{uri}}});
-    text+=(c.sent===true?"✓ ":"")+labels[c.kind];
-  }
-  const note=seen.has("zalo")&&typeof row.zaloNote==="string"&&row.zaloNote.trim()
-    ?"Zalo: sao chép lời chào dưới đây và dán vào chat.\n\n"+row.zaloNote.slice(0,12000):"";
-  return {text:text||"—",runs,note};
 }
 
 Deno.serve(async req => {
@@ -71,65 +28,69 @@ Deno.serve(async req => {
     const {date, rows, direction = "arrival"} = await req.json();
     if (!["arrival","departure","all"].includes(direction) || typeof date !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(date) ||
         !Array.isArray(rows) || !rows.length || rows.length > 10000 ||
-        !rows.every(row => Array.isArray(row?.values) && row.values.length === 9 &&
+        !rows.every(row => Array.isArray(row?.values) && [9,10].includes(row.values.length) &&
           row.values.every((v: unknown) => typeof v === "string" && v.length <= 50000) &&
-          [row.bg, row.fg].every(c => typeof c === "string" && /^#[\da-f]{6}$/i.test(c)))) {
+          (row.values.length===10||[row.bg, row.fg].every(c => typeof c === "string" && /^#[\da-f]{6}$/i.test(c))))) {
       return reply(400, "Dữ liệu xuất hoặc ngày đã chọn không hợp lệ.");
     }
+    const prepared=rows.map((r:{values:string[],leg?:string,orderUrl?:string,wa?:string,zalo?:string,warning?:string,note?:string,contacts?:{kind:string,url:string}[]})=>{
+      const v=r.values;
+      const modern=v.length===10;
+      const values=modern?[...v]:[...v.slice(0,5),v[6],v[5],v[7],v[8],''];
+      const leg=modern?r.leg:(direction!=='all'?direction:/^(arrival|normal arv|đón)/i.test(values[5])?'arrival':/^(departure|normal dep|tiễn)/i.test(values[5])?'departure':'');
+      const raw=r.wa||r.contacts?.find?.(c=>c.kind==='wa')?.url||'';
+      const phone=typeof raw==='string'?raw.match(/^https:\/\/wa\.me\/([1-9]\d{7,14})(?:\?|$)/)?.[1]:'';
+      const wa=callLink(phone);
+      const rawZalo=r.zalo||r.contacts?.find?.(c=>c.kind==='zalo')?.url||'';
+      const zalo=!wa&&typeof rawZalo==='string'?zaloLink(rawZalo.match(/^https:\/\/zalo\.me\/(\d+)$/)?.[1]):'';
+      const orderUrl=typeof r.orderUrl==='string'&&r.orderUrl.startsWith('https://fasttrack.tasecomedia.vn/')?orderLink(r.orderUrl.slice('https://fasttrack.tasecomedia.vn'.length)):'';
+      values[8]=shortStaff(values[8]);values[9]=wa?'Gọi':zalo?'Zalo':'';
+      return {values,leg,wa,zalo,orderUrl,warning:typeof r.warning==='string'?r.warning.slice(0,500):'',note:typeof r.note==='string'?r.note.slice(0,2000):''};
+    });
+    if(prepared.some((r:{leg:string})=>!['arrival','departure'].includes(r.leg)||direction!=='all'&&r.leg!==direction))return reply(400,'Kiểm tra chiều dịch vụ.');
     const secret = Deno.env.get("GOOGLE_SHEETS_SERVICE_ACCOUNT_JSON");
     if (!secret) return reply(503, "Chưa cấu hình tài khoản Google cho chức năng xuất Sheet.");
     const auth = new GoogleAuth({credentials: JSON.parse(secret), scopes: ["https://www.googleapis.com/auth/spreadsheets"]});
     const headers = {Authorization: "Bearer " + await auth.getAccessToken(), "Content-Type": "application/json"};
-    const title = (direction === "departure" ? "Tiễn " : direction === "all" ? "Tất cả " : "") + date.split("-").reverse().join("/");
-    const existing = async () => {
-      const res = await fetch(api + "?fields=sheets.properties(title)", {headers});
-      if (!res.ok) throw new Error("lookup failed");
-      return (await res.json()).sheets.some((s: {properties: {title: string}}) => s.properties.title === title);
-    };
-    const conflict = () => reply(409, "Tab " + title + " đã tồn tại. Dữ liệu cũ được giữ nguyên.");
-    if (await existing()) return conflict();
-    const sheetId = crypto.getRandomValues(new Uint32Array(1))[0] >>> 1;
-    // Agency colors sampled from the 26/12/2026 operational Sheet.
-    // Determine the fill from the actual exported values, never the browser's theme.
-    function colorKey(value: string) {
-      return value.normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/đ/gi,"d")
-        .toUpperCase().trim().replace(/\s+/g," ");
-    }
-    function sheetFill(row: {values:string[]}) {
-      const agency=colorKey(row.values[0]), service=colorKey(row.values[5]);
-      if (/^FOCUS\b.*\b(?:MS\.?\s*)?LAN\b/.test(agency)) return "#3d85c6";
-      if (/^FOCUS\b.*\b(?:MS\.?\s*)?HUE\b/.test(agency)) return "#674ea7";
-      if (/^FOCUS\b/.test(agency)) return "#a64d79";
-      if (/\bLINK\s*CARE\b/.test(agency)) return "#4a86e8";
-      if (/\b(?:URBOX|TO QUA|TO HOA)\b/.test(agency)) return "#e69138";
-      if (/\bSHINHAN\s*LIFE\b/.test(agency)) return "#bf9000";
-      if (/\b(?:FULL|VIP|BUSINESS)\b|THUONG\s*GIA/.test(service)) return "#6aa84f";
-      return null;
-    }
-    const data = [{values: columns, bg: "#ffffff", warning: ""}, ...rows.map(r=>({
-      ...r, values:[...r.values.slice(0,5),r.values[6],r.values[5],r.values[7],shortStaff(r.values[8]),sheetContactCell(r).text],
-      warning: typeof r.warning === "string" ? r.warning.slice(0,500) : ""
-    }))].map((row, i) => {
-      const orderUrl=i>0?safeSheetLink(row.orderUrl,"order"):null;
-      const contact=i>0?sheetContactCell(row):null;
-      return {values: row.values.map((text: string, j: number) => ({
-        userEnteredValue: {stringValue: text},
-        ...(i > 0 && row.warning && (j === 3 || j === 6) ? {note: row.warning} : {}),
-        ...(j===9&&contact?.note?{note:contact.note}:{}),
-        ...(j===9&&contact?.runs.length?{textFormatRuns:contact.runs}:{}),
-        userEnteredFormat: {
-          backgroundColorStyle: i > 0 && sheetFill(row) ? {rgbColor:color(sheetFill(row)!)} : {themeColor:"BACKGROUND"},
-          textFormat: {bold: i === 0,...(j===7&&orderUrl&&text?{link:{uri:orderUrl}}:{})},
-          wrapStrategy: "CLIP", verticalAlignment: "MIDDLE"
-        },
-      }))};
+    const tabs = groups(prepared,direction).map(({leg,items,total})=>{
+      const title=(leg==='departure'?'Tiễn ':'')+date.split('-').reverse().join('/');
+      const sheetId=crypto.getRandomValues(new Uint32Array(1))[0]>>>1;
+      const footer=['','','','','Tổng pax',total,'','','',''];
+      const data=[{values:headersDS},...items,null,null,{values:footer}].map((row,i)=>{
+        if(!row)return {values:[]};
+        const body=i>0&&i<=items.length;
+        return {values:row.values.map((value:string|number,j:number)=>{
+          const time=body&&(j===2||j===6)?minutes(value):null;
+          const uri=body?(j===7?row.orderUrl:j===9?(row.wa||row.zalo):''):'';
+          const note=body?((j===3||j===6)?row.warning:j===4?row.note:''):'';
+          return {
+            userEnteredValue:time!==null?{numberValue:time/1440}:typeof value==='number'?{numberValue:value}:{stringValue:value},
+            ...(note?{note}:{}),
+            userEnteredFormat:{
+              backgroundColorStyle:{rgbColor:color('#'+(body?fill(row.values,j):'FFFFFF'))},
+              textFormat:{bold:!body,...(uri?{link:{uri}}:{})},
+              ...(time!==null?{numberFormat:{type:'TIME',pattern:'hh:mm'}}:j===7?{numberFormat:{type:'TEXT',pattern:'@'}}:{}),
+              wrapStrategy:'CLIP',verticalAlignment:'MIDDLE'
+            }
+          };
+        })};
+      });
+      return {title,requests:[
+        {addSheet:{properties:{sheetId,title,gridProperties:{rowCount:Math.max(1000,data.length),columnCount:10,frozenRowCount:1}}}},
+        {updateCells:{start:{sheetId,rowIndex:0,columnIndex:0},rows:data,fields:'userEnteredValue,userEnteredFormat,note'}},
+        ...[128,80,68,85,265,160,68,88,114,90].map((pixelSize,i)=>({updateDimensionProperties:{range:{sheetId,dimension:'COLUMNS',startIndex:i,endIndex:i+1},properties:{pixelSize},fields:'pixelSize'}})),
+        {updateDimensionProperties:{range:{sheetId,dimension:'ROWS',startIndex:0,endIndex:data.length},properties:{pixelSize:22},fields:'pixelSize'}}
+      ]};
     });
-    const requests = [
-      {addSheet: {properties: {sheetId, title, gridProperties: {rowCount: Math.max(1000, data.length), columnCount: columns.length, frozenRowCount: 1}}}},
-      {updateCells: {start: {sheetId, rowIndex: 0, columnIndex: 0}, rows: data, fields: "userEnteredValue,userEnteredFormat,note,textFormatRuns"}},
-      ...[85,80,53,75,258,85,65,85,112,230].map((pixelSize,i)=>({updateDimensionProperties:{range:{sheetId,dimension:"COLUMNS",startIndex:i,endIndex:i+1},properties:{pixelSize},fields:"pixelSize"}})),
-      {updateDimensionProperties:{range:{sheetId,dimension:"ROWS",startIndex:0,endIndex:data.length},properties:{pixelSize:21},fields:"pixelSize"}},
-    ];
+    const title=tabs.map(t=>t.title).join(', ');
+    const existing=async()=>{
+      const res=await fetch(api+'?fields=sheets.properties(title)',{headers});
+      if(!res.ok)throw Error('lookup failed');
+      return (await res.json()).sheets.some((s:{properties:{title:string}})=>tabs.some(t=>s.properties.title===t.title));
+    };
+    const conflict=()=>reply(409,'Đã có tab trùng tên. Giữ nguyên dữ liệu cũ, chưa thêm tab nào.');
+    if(await existing())return conflict();
+    const requests=tabs.flatMap(t=>t.requests);
     const saved = await fetch(api + ":batchUpdate", {method: "POST", headers, body: JSON.stringify({requests})});
     if (!saved.ok) {
       if (saved.status === 400 && await existing()) return conflict();

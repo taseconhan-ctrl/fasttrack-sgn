@@ -498,7 +498,7 @@ html body #ftApp:not(.ft-mobile-open) .ft-main{margin-left:0!important;width:100
 <div class="controls"><button id="copyDeparture">Copy DEPARTURE</button><button class="secondary" id="exportDeparture">Xuất DEPARTURE TSV</button></div>
 <div class="tablewrap"><table><thead><tr><th>Agency</th><th>Ống/Bãi</th><th>Flight</th><th>Name</th><th>Ngày</th><th>Giờ</th><th>Type</th><th>Order</th><th>NV phụ trách</th><th>Cập nhật lúc</th></tr></thead><tbody id="departureRows"></tbody></table></div>
 </section>
-<section class="panel"><div class="top"><h2>Xuất toàn bộ</h2><div class="controls" style="margin:0"><button id="copyAll">Copy cả hai bảng</button><button class="secondary" id="exportAll">Xuất toàn bộ TSV</button><button class="danger" id="clearAll">Xóa toàn bộ danh sách</button></div></div></section>
+<section class="panel"><div class="top"><h2>Xuất toàn bộ</h2><div class="controls" style="margin:0"><button type="button" id="exportDS">DS chung XLSX · Đón &amp; Tiễn</button><button id="copyAll">Copy cả hai bảng</button><button class="secondary" id="exportAll">Xuất toàn bộ TSV</button><button class="danger" id="clearAll">Xóa toàn bộ danh sách</button></div></div></section>
 </main>
 </div></div></div>
 
@@ -518,7 +518,7 @@ async function cloudCall(action,payload={}){const token=sessionToken();if(!token
   try{localStorage.setItem("sgn.booking.changed.v1",String(Date.now()))}catch{}
  }
  return d}
-function fromCloud(b){return [b.agency||"",b.flight||"",b.guest_name||"",b.service_time||"",b.service_type||"",b.order_id||"",b.responsible_staff||"",b.service_date||"",b.status||"Chưa phân công",b.updated_at?new Date(b.updated_at).toLocaleString("vi-VN"):"",b.parking_gate||"",b.estimated_arrival_time||"",b.id,!!b.source_conflict];}
+function fromCloud(b){return Object.assign([b.agency||"",b.flight||"",b.guest_name||"",b.service_time||"",b.service_type||"",b.order_id||"",b.responsible_staff||"",b.service_date||"",b.status||"Chưa phân công",b.updated_at?new Date(b.updated_at).toLocaleString("vi-VN"):"",b.parking_gate||"",b.estimated_arrival_time||"",b.id,!!b.source_conflict],{export_note:b.export_note||""});}
 let cloudRevision=0,backgroundBusy=false,writingStaff=0;
 const staffEditing=()=>document.activeElement?.id==="raw"||document.querySelector("[data-staff]:focus")||writingStaff||$("import").disabled||$("append").disabled;
 async function loadCloud(background=false){
@@ -530,7 +530,7 @@ async function loadCloud(background=false){
   const d=await cloudCall("list");
   if(revision!==cloudRevision||(background&&staffEditing()))return;
   const next=(d.bookings||[]).map(fromCloud).filter(r=>/^(Arrival|Departure)/i.test(r[4]));
-  if(background&&next.length===data.length&&next.every((r,i)=>r.every((v,j)=>v===data[i][j])))return;
+  if(background&&next.length===data.length&&next.every((r,i)=>r.export_note===data[i].export_note&&r.every((v,j)=>v===data[i][j])))return;
   data=next;render();
   $("status").textContent="Đã tải "+data.length+" booking từ danh sách chung.";
  }finally{if(background)backgroundBusy=false}
@@ -688,6 +688,27 @@ function sgnToday(now=new Date()){
 if(!$("filterDate").value)$("filterDate").value=sgnToday();
 
 $("copyArrival").onclick=()=>copy(rowsFor("Arrival"),"ARRIVAL");$("copyDeparture").onclick=()=>copy(rowsFor("Departure"),"DEPARTURE");$("copyAll").onclick=()=>copy([...rowsFor("Arrival"),...rowsFor("Departure")],"toàn bộ danh sách");
+$("exportDS").onclick=async event=>{
+ const button=event.currentTarget,date=$("filterDate").value;
+ const list=filtered().map(([agency,flight,guest_name,service_time,service_type,order_id,responsible_staff,service_date,,,parking_gate,estimated_arrival_time,id,source_conflict],index,visible)=>
+  ({agency,flight,guest_name,service_time,service_type,order_id,responsible_staff,service_date,parking_gate,estimated_arrival_time,id,source_conflict,export_note:visible[index].export_note,warning:source_conflict?"Xung đột nguồn":""}));
+ const session=sessionToken();
+ if(!session||writingStaff){$("status").textContent="Kiểm tra đăng nhập và chờ lưu phân công.";return}
+ button.disabled=true;
+ try{
+  const ds=await import("./assets/js/ds-export.js");
+  const rows=await ds.prepare(list,date,async payload=>{
+   const res=await fetch(API.replace(/staff-bookings$/,"sgn-booking-contacts"),{method:"POST",headers:{"Content-Type":"application/json",apikey:PUBLISHABLE,Authorization:"Bearer "+session},body:JSON.stringify(payload),cache:"no-store"});
+   const data=await res.json();
+   if(!res.ok||!data.ok)throw Error();
+   return data.items;
+  });
+  if(!rows)return;
+  if(sessionToken()!==session)throw Error("Phiên đã đổi, tải lại danh sách.");
+  await ds.download(rows,date);$("status").textContent="Đã tạo file DS chung · "+rows.length+" booking.";
+ }catch(e){$("status").textContent=e.message;alert(e.message)}
+ finally{button.disabled=false}
+};
 $("exportArrival").onclick=()=>download(rowsFor("Arrival"),"arrival-fasttrack-sgn");$("exportDeparture").onclick=()=>download(rowsFor("Departure"),"departure-fasttrack-sgn");$("exportAll").onclick=()=>download([...rowsFor("Arrival"),...rowsFor("Departure")],"fasttrack-sgn");
 $("serviceDate").value=new Date().toLocaleDateString("en-CA");loadCloud().catch(e=>{$("status").textContent=e.message;});setInterval(()=>{if(!document.hidden)loadCloud(true).catch(e=>{$("status").textContent=e.message;});},12000);
 </script>
