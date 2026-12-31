@@ -23,7 +23,7 @@ const fixtures=[
  id:'00000000-0000-0000-0000-'+String(i+1).padStart(12,'0'),service_date:date,agency,service_type,flight,service_time,parking_gate,estimated_arrival_time,order_id:String(i+1).padStart(6,'0'),guest_name:'Demo '+i+(i===0?' (+2)':''),responsible_staff:i===0?'SGN - Thanh Hùng':'',pnr:'SHARED',source_conflict:i===7,export_note:i===3?'DEMO NOTE':''
 }));
 const list=[...fixtures,fixtures[0],{...fixtures[7],id:'00000000-0000-0000-0000-000000000099'}];
-const records=fixtures.map((b,i)=>({id:b.id,order:b.order_id,date:i===1?'2030-01-02':date,flight:i===2?'ZZ000':b.flight,type:b.service_type,guest:b.guest_name,path:'/staff/booking/detail/'+(100+i),phone:i===4||i===3?'':i===8?'invalid':'12025550100',zalo:i===0||i===3?'12025550101':'',email:i===4?'demo@example.invalid':'',phone_verified:true}));
+const records=fixtures.map((b,i)=>({id:b.id,order:b.order_id,date:i===1?'2030-01-02':date,flight:i===2?'ZZ000':b.flight,type:b.service_type,guest:b.guest_name,path:(i%2?'/staff/booking/':'/staff/booking/incoming/')+(100+i),phone:i===4||i===3?'':i===8?'invalid':'12025550100',zalo:i===0||i===3?'12025550101':'',email:i===4?'demo@example.invalid':'',phone_verified:true}));
 const part=(s,a,b)=>{const i=s.indexOf(a),j=s.indexOf(b,i+1);assert.ok(i>=0&&j>i,a);return s.slice(i,j)};
 function html(p){
  const s=read(p),don=p==='don-khach.html';
@@ -37,7 +37,10 @@ assert.equal(model.orderLink('/staff/booking/unconfirmed'),'');
 assert.equal(model.orderLink('/staff/booking/detail/123?redirect=bad'),'');
 assert.equal(model.orderLink('/staff/booking/detail?id=123'),'https://fasttrack.tasecomedia.vn/staff/booking/detail?id=123');
 assert.equal(model.callLink('invalid'),'');assert.equal(model.zaloLink('bad'),'');
-let payload;
+const localDay=vm.runInNewContext(part(read('don-khach.html'),'function sgnToday','if(!$("filterDate")')+';sgnToday');
+assert.equal(localDay(new Date('2029-12-31T16:59:59Z')),'2029-12-31');
+assert.equal(localDay(new Date('2029-12-31T17:00:00Z')),'2030-01-01');
+let payload,commonPayload;
 const browser=await chromium.launch({executablePath:process.env.SGN_CHROMIUM,args:['--no-sandbox','--disable-gpu']});
 try{
  const p=await browser.newPage({acceptDownloads:true,serviceWorkers:'block'});
@@ -65,33 +68,62 @@ try{
   const path=out+'/'+width+(don?'list':'pickup')+'.xlsx';
   await file.saveAs(path);
   console.log(execFileSync('python3',['scripts/check-ds.py',path],{encoding:'utf8'}).trim());
-  if(!don){await p.click('button.pickup-export-sheet');await p.waitForTimeout(300);assert.equal(payload.rows.length,9);
+  const open=don?'#exportGoogle':'button.pickup-export-sheet';
+  const dialog=p.locator('dialog:modal'),submit=dialog.locator('[type=submit]');
+  payload=null;
+  await p.click(open);await dialog.waitFor();
+  assert.ok(await submit.isDisabled());
+  await dialog.locator('[name=destination]').selectOption('common');
+  assert.ok(await submit.isDisabled());
+  await dialog.locator('[name=direction]').selectOption('departure');
+  assert.ok(await submit.isDisabled());
+  await dialog.locator('[type=button]').click();assert.equal(payload,null);
+  for(const [destination,direction] of [['common','arrival'],['demo','departure'],['demo','all']]){
+   await p.click(open);await dialog.waitFor();
+   assert.equal(await dialog.locator('[name=destination]').inputValue(),'');
+   await dialog.locator('[name=destination]').selectOption(destination);
+   await dialog.locator('[name=direction]').selectOption(direction);
+   assert.ok(await dialog.evaluate(d=>d.scrollWidth<=d.clientWidth&&d.getBoundingClientRect().right<=innerWidth));
+   if(don&&direction!=='departure')await dialog.screenshot({path:out+'/picker-'+width+'-'+destination+'.png'});
+   const posted=p.waitForRequest(r=>r.url().endsWith('/pickup-sheet'));
+   await submit.click();await posted;
+   await p.waitForFunction(sel=>!document.querySelector(sel).disabled,open);
+   assert.equal(payload.destination,destination);assert.equal(payload.direction,direction);
+   assert.equal(payload.date,date);assert.equal(payload.sheetRows.length,direction==='all'?9:direction==='arrival'?6:3);
+   if(direction!=='all')assert.ok(payload.sheetRows.every(r=>r.leg===direction));
+   if(destination==='common')commonPayload=structuredClone(payload);
+  }
+  {
    assert.doesNotMatch(JSON.stringify(payload),/gmail|mailto|example\.invalid/i);
-   const contact=num=>payload.rows.find(r=>Number(r.values[7])===num).values[9];
+   const contact=num=>payload.sheetRows.find(r=>Number(r.values[7])===num).values[9];
    assert.equal(contact(1),'Gọi');assert.equal(contact(4),'Zalo');assert.equal(contact(5),'');assert.equal(contact(9),'')}
  }
 }finally{await browser.close()}
-let handler,body,exists=false;
+let handler,body,exists=false,deny='',target;
 const env={...model,headersDS:model.headers,URL,Response,crypto,
  Deno:{serve:f=>handler=f,env:{get:k=>k.includes('JSON')?'{}':'mock'}},
  GoogleAuth:class{getAccessToken(){return 'mock'}},
  fetch:async(url,opts)=>{
-  if(url.includes('staff-bookings'))return Response.json({});
+  if(url.includes('staff-bookings'))return new Response('{}',{status:deny==='auth'?401:200});
+  target=url.split('spreadsheets/')[1].split(/[?:]/)[0];
+  if(deny===(url.endsWith(':batchUpdate')?'write':'read'))return new Response(null,{status:403});
   if(url.endsWith(':batchUpdate')){body=JSON.parse(opts.body);return Response.json({})}
-  return Response.json({sheets:exists?[{properties:{title:'01/01/2030'}}]:[]});
+  return Response.json({sheets:exists?[{properties:{title:exists}}]:[]});
  }};
 vm.runInNewContext(stripTypeScriptTypes(read('supabase/functions/pickup-sheet/index.ts').replace(/^import .*$/gm,'')),env);
 const send=()=>handler(new Request('https://fixture.invalid',{method:'POST',headers:{authorization:'mock'},body:JSON.stringify(payload)}));
 assert.equal((await send()).status,200);
+assert.equal(target,'11BLWZrOmOV2T2A8Dc_st4Qxjo_F0geyO6dCMRp0LT8M');
+assert.deepEqual(body.requests.filter(x=>x.addSheet).map(x=>x.addSheet.properties.title),['Đón 01/01/2030','Tiễn 01/01/2030']);
 const tabs=body.requests.filter(x=>x.updateCells).map(x=>x.updateCells.rows);
 assert.equal(tabs.length,2);
 assert.equal(tabs[1][2].values[4].note,'DEMO NOTE');
 assert.equal(tabs[0][5].values[3].note,'Trùng mã cùng chặng, khác ID. Chưa gắn liên kết.');
 for(const [i,tab] of tabs.entries()){
- assert.deepEqual(tab[0].values.map(c=>c.userEnteredValue.stringValue),model.headers);
+ assert.deepEqual(tab[0].values.map(c=>c.userEnteredValue.stringValue),['Agency','Ống/Bãi','ETA','Flight','Họ và tên','Loại dịch vụ','Giờ booking','Order','NV thực hiện','Liên hệ']);
  assert.equal(tab.at(-1).values[5].userEnteredValue.numberValue,i?3:8);
  assert.equal(tab.at(-2).values.length+tab.at(-3).values.length,0);
- const g=model.groups(payload.rows,'all')[i];
+ const g=model.groups(payload.sheetRows,'all')[i];
  for(const [j,r] of g.items.entries()){
   const cells=tab[j+1].values;
   for(const [k,c] of cells.entries()){
@@ -103,10 +135,46 @@ for(const [i,tab] of tabs.entries()){
   }
  }
 }
-body=null;exists=true;assert.equal((await send()).status,409);assert.equal(body,null);
+const demo=payload;
+for(const title of ['Đón 01/01/2030','Tiễn 01/01/2030']){
+ body=null;exists=title;assert.equal((await send()).status,409);assert.equal(body,null);
+}
 exists=false;
-payload={date,direction:'arrival',rows:[{values:['TEST','','','AA101','Demo','08:00','Normal Arv','000001','Hùng SGN'],fg:'#000000',bg:'#ffffff'}]};
+payload={...demo,direction:'departure',sheetRows:demo.sheetRows.filter(r=>r.leg==='departure')};
+assert.equal((await send()).status,200);assert.equal(body.requests[0].addSheet.properties.title,'Tiễn 01/01/2030');
+payload=commonPayload;
 assert.equal((await send()).status,200);
+assert.equal(target,'1eTcU6ydpv2KWLqW7tQTlEZ6_WyGPjfmTcWxJjsWwQJE');
 assert.equal(body.requests.filter(r=>r.addSheet).length,1);
-assert.equal(body.requests[1].updateCells.rows[1].values[8].userEnteredValue.stringValue,'Hùng');
-console.log('PASS mocked Google Sheets atomic two tabs, values, colors, links, footer and existing tab protection');
+assert.equal(body.requests[0].addSheet.properties.title,'01/01/2030');
+assert.deepEqual(body.requests[1].updateCells.rows[0].values.map(c=>c.userEnteredValue.stringValue),model.headers);
+const commonRows=body.requests[1].updateCells.rows;
+const expected=structuredClone(tabs[0]);
+expected[0].values.forEach((cell,i)=>cell.userEnteredValue.stringValue=model.headers[i]);
+for(const row of expected)for(const c of row.values){
+ c.userEnteredFormat.horizontalAlignment='LEFT';
+ Object.assign(c.userEnteredFormat.textFormat,{fontFamily:'Arial',fontSize:10});
+ if(c.userEnteredValue.stringValue==='Normal Arv')c.userEnteredValue.stringValue='Arrival';
+}
+expected[4].values[5].userEnteredValue.stringValue='Arrival';
+expected[4].values[4].note='Dịch vụ nguồn: Arrival Domestic';
+assert.deepEqual(commonRows,expected);
+assert.ok(commonRows.slice(1,7).every(r=>['Arrival','Arrival FULL'].includes(r.values[5].userEnteredValue.stringValue)));
+for(const [agency,type,color] of [['KLOOK','Arrival','FFFFFF'],['KLOOK','Arrival FULL','6AA84F'],['Dragon Pass','Arrival','FFFFFF'],['Ctrip','Arrival','FFFFFF'],['LINKCARE','Arrival FULL','4A86E8'],['THRYVE','Arrival','FF6D01'],['Phước Quang','Arrival','FF0000']]){
+ assert.equal(model.fill([agency,'','','','',type],0),color);
+}
+assert.equal(commonRows[1].values[5].userEnteredValue.stringValue,'Arrival FULL');
+assert.equal(commonRows[2].values[5].userEnteredValue.stringValue,'Arrival');
+assert.deepEqual(commonRows.slice(1,4).map(r=>r.values[3].userEnteredValue.stringValue),['AA101','AA101','BB102']);
+if(process.env.DS_PREVIEW)fs.writeFileSync(process.env.DS_PREVIEW,JSON.stringify([commonRows,...tabs]));
+body=null;exists='01/01/2030';assert.equal((await send()).status,409);assert.equal(body,null);exists=false;
+for(payload of [commonPayload,demo])for(deny of ['read','write']){
+ assert.equal((await send()).status,403);assert.equal(body,null);
+}
+deny='';
+deny='auth';assert.equal((await send()).status,401);assert.equal(body,null);deny='';
+const wrong=demo.sheetRows.find(r=>r.leg==='departure');
+for(payload of [{...demo,destination:'common'},{...demo,destination:'unknown'},{...demo,spreadsheetId:'arbitrary'},{...demo,date:'2030-02-30'},{...commonPayload,sheetRows:[{...wrong,leg:'arrival'}]},{...demo,destination:undefined}]){
+ assert.equal((await send()).status,400);assert.equal(body,null);
+}
+console.log('PASS mock common + demo, headers, links, colors, scope, invalid date, permission, duplicate tabs, allowlist');

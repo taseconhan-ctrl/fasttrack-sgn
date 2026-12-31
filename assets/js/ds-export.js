@@ -97,3 +97,42 @@ export async function download(rows,date,direction='all'){
  a.download='DS-chung-'+date+'.xlsx';a.href=url;document.body.append(a);a.click();a.remove();
  setTimeout(()=>window.URL.revokeObjectURL(url),30000);
 }
+
+// Return a snapshot of the selected subset. Never choose a workbook silently.
+export async function chooseSheet(list,date,scope='all'){
+ if(!date||!list.length||list.some(b=>b.service_date!==date))throw Error('Chọn một ngày có booking theo giờ Việt Nam.');
+ const legs=list.map(b=>/^Arrival\b/i.test(b.service_type)?'arrival':/^Departure\b/i.test(b.service_type)?'departure':'');
+ if(legs.some(leg=>!leg||scope!=='all'&&leg!==scope))throw Error('Kiểm tra chiều dịch vụ trước khi xuất.');
+ const dialog=document.createElement('dialog');
+ dialog.setAttribute('aria-labelledby','sheet-title');
+ dialog.style.cssText='box-sizing:border-box;width:min(420px,94vw);max-height:92dvh;padding:22px;border:1px solid #81948d;border-radius:16px;background:#fffefa;color:#172724;font:15px/1.5 system-ui';
+ dialog.innerHTML='<form method="dialog" style="display:grid;gap:12px;margin:0">'+
+ '<strong id="sheet-title" style="font-size:20px">Xuất Google Sheets</strong><div data-day></div>'+
+ '<label>Đích xuất<select required name="destination"><option value="">Chọn bảng tính</option><option value="common">DS chung</option><option value="demo">DS Tiễn (Demo)</option></select></label>'+
+ '<label>Chiều dịch vụ<select name="direction"><option value="all">Đón và Tiễn</option><option value="arrival">Đón</option><option value="departure">Tiễn</option></select></label>'+
+ '<div role="status" aria-live="polite"></div><div style="display:flex;gap:10px;justify-content:flex-end"><button type="button">Hủy</button><button type="submit">Xuất Sheet</button></div></form>';
+ for(const el of dialog.querySelectorAll('select,button'))el.style.cssText='min-height:44px;max-width:100%;font-size:16px;border:1px solid #9cafa6;border-radius:8px;padding:8px 12px;background:white;color:#184b3d;'+(el.tagName==='SELECT'?'width:100%;display:block':'');
+ const form=dialog.querySelector('form'),dest=form.elements.destination,dir=form.elements.direction,submit=form.querySelector('[type=submit]'),info=form.querySelector('[role=status]');
+ const day=date.split('-').reverse().join('/');
+ dialog.querySelector('[data-day]').textContent=day+' · GMT+7 · Giữ bộ lọc hiện tại';
+ dir.value=scope;dir.disabled=scope!=='all';
+ let result=null;
+ function update(){
+  const common=dest.value==='common';
+  const selected=list.filter((_,i)=>dir.value==='all'||legs[i]===dir.value);
+  const invalid=!dest.value?'Chọn DS chung hoặc DS Tiễn (Demo).':
+   common&&dir.value!=='arrival'?'DS chung chỉ nhận Đón. Chọn Đón hoặc chuyển sang DS Tiễn (Demo).':
+   !selected.length?'Không có đơn khớp chiều đã chọn.':'';
+  const titles=common?[day]:dir.value==='all'?['Đón '+day,'Tiễn '+day]:[(dir.value==='arrival'?'Đón ':'Tiễn ')+day];
+  info.textContent=invalid||'Tạo tab '+titles.join(' và ')+'. Không ghi đè tab đã có.';
+  submit.disabled=!!invalid;
+  submit.style.background=invalid?'#e5ebe8':'#184b3d';
+  submit.style.color=invalid?'#536760':'white';
+  return invalid?null:{list:selected,destination:dest.value,direction:dir.value};
+ }
+ form.onchange=update;update();
+ form.querySelector('[type=button]').onclick=()=>dialog.close();
+ form.onsubmit=e=>{e.preventDefault();result=update();if(result)dialog.close()};
+ document.body.append(dialog);
+ return new Promise(resolve=>{dialog.onclose=()=>{dialog.remove();resolve(result)};dialog.showModal()});
+}

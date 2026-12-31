@@ -498,7 +498,7 @@ html body #ftApp:not(.ft-mobile-open) .ft-main{margin-left:0!important;width:100
 <div class="controls"><button id="copyDeparture">Copy DEPARTURE</button><button class="secondary" id="exportDeparture">Xuất DEPARTURE TSV</button></div>
 <div class="tablewrap"><table><thead><tr><th>Agency</th><th>Ống/Bãi</th><th>Flight</th><th>Name</th><th>Ngày</th><th>Giờ</th><th>Type</th><th>Order</th><th>NV phụ trách</th><th>Cập nhật lúc</th></tr></thead><tbody id="departureRows"></tbody></table></div>
 </section>
-<section class="panel"><div class="top"><h2>Xuất toàn bộ</h2><div class="controls" style="margin:0"><button type="button" id="exportDS">DS chung XLSX · Đón &amp; Tiễn</button><button id="copyAll">Copy cả hai bảng</button><button class="secondary" id="exportAll">Xuất toàn bộ TSV</button><button class="danger" id="clearAll">Xóa toàn bộ danh sách</button></div></div></section>
+<section class="panel"><div class="top"><h2>Xuất toàn bộ</h2><div class="controls" style="margin:0"><button type="button" id="exportGoogle">Xuất Google Sheets</button><button type="button" id="exportDS">DS chung XLSX · Đón &amp; Tiễn</button><button id="copyAll">Copy cả hai bảng</button><button class="secondary" id="exportAll">Xuất toàn bộ TSV</button><button class="danger" id="clearAll">Xóa toàn bộ danh sách</button></div></div></section>
 </main>
 </div></div></div>
 
@@ -688,7 +688,7 @@ function sgnToday(now=new Date()){
 if(!$("filterDate").value)$("filterDate").value=sgnToday();
 
 $("copyArrival").onclick=()=>copy(rowsFor("Arrival"),"ARRIVAL");$("copyDeparture").onclick=()=>copy(rowsFor("Departure"),"DEPARTURE");$("copyAll").onclick=()=>copy([...rowsFor("Arrival"),...rowsFor("Departure")],"toàn bộ danh sách");
-$("exportDS").onclick=async event=>{
+$("exportDS").onclick=$("exportGoogle").onclick=async event=>{
  const button=event.currentTarget,date=$("filterDate").value;
  const list=filtered().map(([agency,flight,guest_name,service_time,service_type,order_id,responsible_staff,service_date,,,parking_gate,estimated_arrival_time,id,source_conflict],index,visible)=>
   ({agency,flight,guest_name,service_time,service_type,order_id,responsible_staff,service_date,parking_gate,estimated_arrival_time,id,source_conflict,export_note:visible[index].export_note,warning:source_conflict?"Xung đột nguồn":""}));
@@ -696,8 +696,11 @@ $("exportDS").onclick=async event=>{
  if(!session||writingStaff){$("status").textContent="Kiểm tra đăng nhập và chờ lưu phân công.";return}
  button.disabled=true;
  try{
-  const ds=await import("./assets/js/ds-export.js");
-  const rows=await ds.prepare(list,date,async payload=>{
+  const ds=await import("./assets/js/ds-export.js?v=targets1");
+  const google=button.id==="exportGoogle";
+  const choice=google?await ds.chooseSheet(list,date):null;
+  if(google&&!choice)return;
+  const rows=await ds.prepare(choice?.list||list,date,async payload=>{
    const res=await fetch(API.replace(/staff-bookings$/,"sgn-booking-contacts"),{method:"POST",headers:{"Content-Type":"application/json",apikey:PUBLISHABLE,Authorization:"Bearer "+session},body:JSON.stringify(payload),cache:"no-store"});
    const data=await res.json();
    if(!res.ok||!data.ok)throw Error();
@@ -705,6 +708,15 @@ $("exportDS").onclick=async event=>{
   });
   if(!rows)return;
   if(sessionToken()!==session)throw Error("Phiên đã đổi, tải lại danh sách.");
+  if(choice){
+   const {destination,direction}=choice;
+   try{
+    const res=await fetch(API.replace(/staff-bookings$/,"pickup-sheet"),{method:"POST",headers:{"Content-Type":"application/json",apikey:PUBLISHABLE,Authorization:"Bearer "+session},body:JSON.stringify({destination,date,direction,sheetRows:rows})});
+    const result=await res.json();
+    $("status").textContent=result.message||"Kiểm tra bảng Google trước khi thử lại.";
+   }catch{$("status").textContent="Chưa xác nhận kết quả. Kiểm tra Google Sheets trước khi thử lại."}
+   alert($("status").textContent);return;
+  }
   await ds.download(rows,date);$("status").textContent="Đã tạo file DS chung · "+rows.length+" booking.";
  }catch(e){$("status").textContent=e.message;alert(e.message)}
  finally{button.disabled=false}

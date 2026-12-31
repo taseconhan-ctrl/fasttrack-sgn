@@ -17,7 +17,7 @@ for sheet,ids,total in zip(book,[[1,3,2,7,8,9],[5,4,6]],[8,3]):
   if num==4:assert row[4].comment.text=='DEMO NOTE'
   if num==8:assert 'Trùng mã' in row[3].comment.text
   if num in [2,3,8]:assert not row[7].hyperlink
-  else:assert row[7].hyperlink.target=='https://fasttrack.tasecomedia.vn/staff/booking/detail/'+str(99+num)
+  else:assert row[7].hyperlink.target=='https://fasttrack.tasecomedia.vn/staff/booking/'+('incoming/' if num%2 else '')+str(99+num)
   if num==4:
    assert row[9].value=='Zalo' and row[9].hyperlink.target=='https://zalo.me/12025550101'
   elif num in [1,6]:
